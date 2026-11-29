@@ -3,10 +3,10 @@
 A governor's life on a new shore, and the wait for the next ship.
 
 The third of the Adalian games, after *Knight of Adalia* and *House of Adalia*.
-Status (2026-11-28): Phase 1 built. The colony's rules are `src/game/colony/`,
-their numbers `content/colony/numbers.yaml`, and `npm run gate` measures them
-(`docs/KILLGATE.md`). No screen shows them yet: what plays in the browser is the
-narrative kit's placeholder story. The design is `docs/DESIGN.md` (approved);
+Status (2026-11-29): Phase 2 built. The colony plays in the browser on desks
+with placeholder words and no art (`docs/FRAME-desks.md`). Its rules are
+`src/game/colony/`, their numbers `content/colony/numbers.yaml`, and
+`npm run gate` measures them (`docs/KILLGATE.md`). No scene is written yet. The design is `docs/DESIGN.md` (approved);
 war beside trade and diplomacy is `docs/FRAME-war.md`; the start is
 `docs/FRAME-start.md`.
 
@@ -52,8 +52,8 @@ Must pass before every commit.
 content/colony/   the colony's numbers (YAML, compiled to src/game/colony/numbers.json)
 content/          YAML scenes, the kit's placeholder story (compiled to src/content/bundle.json)
 src/game/colony/  the colony's rules: pure, (state, governor) -> state; derive.ts is every number shown
-src/game/         the story engine's game module (the placeholder's, until Phase 2)
-src/ui/           Preact screens; read the engine, compute nothing
+src/game/         the story engine's game module (the placeholder story's, until the first chapter)
+src/ui/           the desks (Preact); read derive.ts, compute nothing
 packages/         the story engine and its tools (game-narrative kit; not edited here)
 sim/              the reference governors, the gate, the check, the trace
 prototypes/       the retired kill-gate model: the record of rounds 1 to 4b

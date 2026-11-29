@@ -7,7 +7,7 @@
 //      rule (round 2) and "never concede" (round 4); both were rewritten, not excused.
 //   tsx sim/check.ts [seeds=60]
 import { play, popOf, newColony, step, standsNow, toSave, fromSave, type NewColony, type ColonyState, type Site, type Background } from '../src/game/colony';
-import { policy, careful, careless, SPLITS, type Policy, type PolicyOptions } from './policies';
+import { policy, careful, careless, SPLITS, type Policy, type PolicyOptions } from '../src/game/colony/policies';
 
 const n = Number(process.argv[2] || 60);
 const seeds = Array.from({ length: n }, (_, i) => 3 + i * 6151);

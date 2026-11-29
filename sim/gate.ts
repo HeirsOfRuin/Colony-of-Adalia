@@ -8,7 +8,7 @@
 // Every arm plays the same seeds. Rates are % with ±1 SE; a paired gap is real past 2 SE.
 
 import { play, won, worth, popOf, N as D, type ColonyState, type NewColony } from '../src/game/colony';
-import { policy, careful, careless, SPLITS, type Policy } from './policies';
+import { policy, careful, careless, SPLITS, type Policy } from '../src/game/colony/policies';
 import { seRate, paired } from './stats.js';
 
 type S = ColonyState;

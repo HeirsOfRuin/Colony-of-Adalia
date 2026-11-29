@@ -310,7 +310,7 @@ Open after round 4 (detail in `KILLGATE.md`):
 | Phase | Delivers | Exit |
 |---|---|---|
 | **1. The engine port** (done, section 16) | `src/game/colony/` in TypeScript from the gate model; numbers in YAML; the bot and `check` ported; saves | The port reproduces the gate's tables on the same seeds (round 4b, as it turned out: the gate had two more rounds before the port). The prototype is then retired |
-| **2. The desks** | The screens of section 7 with placeholder words, no art | The bot and a person can each play a whole life on a phone; smoke clean |
+| **2. The desks** (done, section 17) | The screens of section 7 with placeholder words, no art | The bot and a person can each play a whole life on a phone; smoke clean |
 | **3. Calibration** | A style tile; three scenes at full polish (a ship, a fever, a parley); one fight in three beats; the letter screen | The author's verdict on voice, look, density, option count |
 | **4. The slice** | Landing to the end of year three, written: two near nations, twelve named followers, the first ship that does not come | The author plays it and wants year four |
 | **5. The first playable** | The first ten years, four nations, the waves, `KOAD1.` read | The SPEC's first playable scope, as amended in section 10 |
@@ -325,9 +325,11 @@ scene, and the canon sheet.
 ## 14. For the author
 
 1. **The canon sheet.** Four nations, six possible feuds, a coast. Nothing is
-   named until it exists; Phase 4 cannot start without it. Phases 2 and 3 can.
-2. **Phase 2 next**, the desks: the screens of section 7 with placeholder
-   words and no art, joined to the story engine. No question blocks it.
+   named until it exists; Phase 4 cannot start without it. Phase 3 can.
+2. **Phase 3 next**, calibration: a style tile, and three scenes at full
+   polish (a ship, a fever, a parley). The scenes need names; without the canon
+   sheet they are written against `n1`, `n2`, `f1`, `f2` and renamed later, or
+   Phase 3 does the look first.
 
 ## 15. Decisions log
 
@@ -336,6 +338,7 @@ decisions in full.
 
 | Date | Decision |
 |---|---|
+| 2026-11-29 | Phase 2 built on "Go ahead": the desks (`FRAME-desks.md`). The steward's advice fills every desk; a session that takes it lives the careful life exactly (6 seeds); a whole life plays through the page at 390 px (61 clicks) |
 | 2026-11-28 | Approved; the title is *Colony of Adalia*. "Go ahead with your recommendations. Colony of Adalia keeps it tied to the trilogy". The recommendations: the cargo floor (round 4b), difficulty by site, `FRAME-start.md`'s answers, Phase 1. Phase 1 built: the port plays the same 5,000 of 5,000 runs as the prototype, and the gate's tables are identical at 67,000 runs |
 | 2026-11-24 | The author's answers to the five risks and on the start, quoted in the SPEC's table. Built into the gate as round 4 and into this document (sections 1, 9, 9a, 10, 11) and `FRAME-start.md`. Measured: 67,000 runs, careful 41.4 ±1.6%, careless 0.3 ±0.2% |
 | 2026-11-23 | Design proposal written; four nations; the war frame accepted. "Go with recommendations and suggestions. Expand nations to 4 total, 2 near and 2 a bit further". Measured: kill gate round 3, 30,000 runs, careful 30.2 ±1.5%, careless 1.7 ±0.4% |
@@ -390,3 +393,26 @@ for now.
 **Measured (round 4b, unchanged by the port):** careful governor 49.3 ±1.6%
 (company, random landing), 47.4 ±1.6% (Crown); careless 0.3 ±0.2%; by site
 55.9 / 45.5 / 25.8%. `docs/KILLGATE.md` has the rest.
+
+## 17. As built: Phase 2, the desks (2026-11-29)
+
+Where this section differs from the plan above it, this section wins. The
+frame is `FRAME-desks.md`.
+
+| Path | What |
+|---|---|
+| `src/game/colony/turn.ts` | The turn split: `beginTurn` (the ship), `endTurn` (the plan resolved, the clock moves); `step` is the two for a bot. Neutral: the fingerprint did not move |
+| `src/game/colony/derive.ts` | Added `ladingOf` (what the backers load: the letter desk and the ship), `purseOf`, `coverOf`, `outOf`, `yieldsOf`, `previewWork` (the hands desk and the summer use the same functions) |
+| `src/game/colony/policies.ts` | Moved from `sim/`: the reference governors are also the steward |
+| `src/game/colony/session.ts` | A game as a player plays it: begin, advice, finish, the ten years after, the verdict; its own versioned save (`colony-of-adalia/session`, version 1), stored in the browser under `colony-of-adalia.session.v1` and as a `COLA1.` save code |
+| `src/game/colony/record.ts` | The chronicle's lines, written from each half-year's numbers |
+| `src/ui/App.tsx` | The start; the desks (Shore, Hands, Nations, Muster, Letter in summer; Shore, Winter, People in winter; More always); the ten years after; the end |
+| `tools/smoke.mjs` | Adapted: the season clock, the desks' tabs, `?seed=42`, and a whole life played through the page to the end screen |
+| `tests/session.test.ts` | The steward's life is the careful life; a save mid-turn changes nothing; the chronicle has no raw tokens |
+
+**Changed from the plan.** The story engine is not joined yet: no scene has
+been written (the canon sheet), so `director.ts` would have nothing to direct.
+The browser no longer shows the kit's placeholder story; its content and its
+instruments (validate, style, continuity, render scan, the story bot) still run
+in `npm run check` on that content, as the working rules require, until the
+first real chapter replaces it.

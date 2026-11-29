@@ -4,7 +4,7 @@
 import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { newColony, step, toSave, SAVE_VERSION } from '../src/game/colony';
-import { careful, careless } from '../sim/policies';
+import { careful, careless } from '../src/game/colony/policies';
 
 const file = join(import.meta.dirname, '..', 'tests', 'fixtures', `colony-v${SAVE_VERSION}.json`);
 if (existsSync(file) && !process.argv.includes('--force')) { console.error(`${file} exists: a shipped fixture is never rewritten (--force if it never shipped)`); process.exit(1); }

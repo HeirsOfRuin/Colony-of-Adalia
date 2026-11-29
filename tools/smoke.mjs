@@ -8,10 +8,16 @@
 // It also proves PROGRESS through the UI: the clock must move on every turn.
 //
 // ---- ADAPT THESE to the game's screens (the rest is generic) ---------------
+// Colony of Adalia (the desks, docs/FRAME-desks.md): the title's "Sail" begins; the clock is the
+// season in the header; the one [data-action] is the button that ends the half-year. The page is
+// opened with ?seed= so the life is a known one: seed 42 on the contested river lasts the whole life
+// and stands, so the smoke test also plays it to its end through the page (LIFE below).
 export const START = ['[data-act="new"]'];           // clicks that begin a game
-export const CLOCK = 'main.panel';                    // narrative: a choice changes the page (the date moves per season)                    // element whose text is the game clock
-export const TABS = ['[data-tab="story"]', '[data-tab="journal"]', '[data-tab="menu"]'];
+export const CLOCK = '.hud .turn';                    // element whose text is the game clock
+export const TABS = ['[data-tab="shore"]', '[data-tab="hands"]', '[data-tab="nations"]', '[data-tab="muster"]', '[data-tab="letter"]', '[data-tab="more"]'];
 export const TURNS = Number(process.env.TURNS || 10);
+export const QUERY = process.env.SMOKE_QUERY ?? '?seed=42';
+export const LIFE = Number(process.env.LIFE ?? 200);  // after the other checks, play on to the end screen: at most this many clicks
 
 /** Take one turn the way a player would; return true if the clock moved. */
 export async function advanceOnce(page) {
@@ -39,7 +45,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { browser, page, errors } = await launch({ phone: true });
   const flush = (step) => { const e = [...new Set(errors.splice(0))]; check(`no errors: ${step}`, !e.length, e.slice(0, 4).join(' | ')); };
 
-  await page.goto(url, { waitUntil: 'networkidle' });
+  await page.goto(url + QUERY, { waitUntil: 'networkidle' });
   await page.screenshot({ path: `${SHOTS}/0-title.png` });
   flush('load');
   check('title: no horizontal scroll', (await overflow(page)) <= 1);
@@ -76,6 +82,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (await page.locator('[data-act="continue"]').count()) await page.click('[data-act="continue"]');
   check('save survives a reload', (await page.locator(CLOCK).textContent().catch(() => ''))?.trim() === clock, clock);
   flush('reload');
+
+  // a whole life through the page, to the end screen (the Phase 2 exit: a person can play a whole life on a phone)
+  if (LIFE > 0) {
+    let clicks = 0;
+    while (clicks < LIFE && !(await page.locator('[data-act="new"]').count())) {
+      if (!(await advanceOnce(page))) { check(`life: clock advanced on click ${clicks + 1}`, false); break; }
+      clicks++;
+    }
+    const ended = (await page.locator('[data-act="new"]').count()) > 0;
+    check(`played a whole life through the page`, ended, `${clicks} clicks; ${(await page.locator(CLOCK).textContent())?.trim()}`);
+    const text = (await page.locator('#app').innerText()).trim();
+    const raw = text.match(/\{[a-z_.]+\}|\bundefined\b|\bNaN\b|\[object Object\]/g);
+    check('end screen: no raw tokens', !raw, raw ? raw.slice(0, 3).join(' ') : '');
+    await page.screenshot({ path: `${SHOTS}/2-end.png` });
+    flush('life');
+  }
 
   await browser.close();
   await close();

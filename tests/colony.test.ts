@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { N, NumbersSchema, newColony, play, step, standsNow, fromSave, toSave, popOf, SAVE_VERSION, view, defenceOf, strengthOf } from '../src/game/colony';
-import { careful, careless } from '../sim/policies';
+import { careful, careless } from '../src/game/colony/policies';
 import { fingerprint, FILE } from '../tools/colony-fingerprint';
 
 const root = join(import.meta.dirname, '..');

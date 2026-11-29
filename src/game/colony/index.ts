@@ -3,5 +3,7 @@
 export * from './numbers';
 export * from './types';
 export * from './derive';
-export { newColony, step, play, standsNow, type PlayOptions } from './turn';
+export { newColony, step, beginTurn, endTurn, deciderOf, play, standsNow, type PlayOptions } from './turn';
 export { toSave, fromSave, SAVE_VERSION, SAVE_FORMAT, type ColonySave } from './save';
+export * from './session';
+export { shipLines, seasonLines } from './record';

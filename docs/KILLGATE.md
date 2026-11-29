@@ -5,7 +5,8 @@ model is now the game's own rules. `docs/DESIGN.md` is approved and Phase 1 is
 built: the prototype was ported to `src/game/colony/`, proved to play the same
 (5,000 of 5,000 runs; the tables below identical at 67,000 runs), and retired.
 `npm run gate` now measures the game, not a model of it, and prints the round
-4b tables. No screen is drawn and no scene is written; Phase 2 is next.
+4b tables. Phase 2 (the desks, 2026-11-29) is built on those rules without
+changing them: the fingerprint did not move. No scene is written.
 
 The kill gate is a numbers-only model of one governor's colony: ships on a new
 route, a land not yet known, hands, food, powder, four nations and their

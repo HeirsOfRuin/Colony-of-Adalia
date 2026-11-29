@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { play, type NewColony, type ColonyState } from '../src/game/colony';
-import { policy, careless, type PolicyOptions } from '../sim/policies';
+import { policy, careless, type PolicyOptions } from '../src/game/colony/policies';
 
 export const ARMS: [string, Partial<PolicyOptions> | null, NewColony][] = [
   ['careful', {}, {}], ['careless', null, {}], ['crown', {}, { charter: 'crown' }], ['onTime', {}, { onTime: true }], ['today', { order: 'today' }, {}],

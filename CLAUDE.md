@@ -34,6 +34,11 @@ The third of the Adalian games, after Knight of Adalia and House of Adalia.
   record of rounds 1 to 4b, not run, not maintained. Two models drift.
 - Every commit runs `npm run check` first. Numbers in a commit message carry
   their run counts.
+- The desks (`src/ui/App.tsx`, `docs/FRAME-desks.md`) compute nothing: every number
+  comes from `derive.ts`. Every desk opens with the steward's plan (the careful
+  policy, `src/game/colony/policies.ts`); a player who changes nothing must live
+  the careful life exactly (`tests/session.test.ts`). The one `[data-action]` on
+  the page is the button that ends the half-year: the smoke test relies on it.
 - No screen is drawn without a frame for it, and no scene is written until the
   canon sheet is approved: the world across the Grey Ocean is new canon, and no
   nation, place or person is named in content before then.

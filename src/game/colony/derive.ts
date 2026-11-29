@@ -7,7 +7,7 @@
 // fingerprint that proves it.
 import { N, ROLES, FACTIONS, type Charter, type Faction, type Role } from './numbers';
 import { streamFor } from './rng';
-import type { ColonyState, Nation, View } from './types';
+import { ITEMS, type ColonyState, type Item, type Load, type Nation, type Split, type View } from './types';
 
 export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
@@ -16,6 +16,8 @@ export const fieldMult = (lvl: number) => N.fieldMult.base + N.fieldMult.perLeve
 export const fieldCost = (lvl: number) => N.fieldCost.base + N.fieldCost.perLevel * lvl;
 export const budgetOf = (charter: Charter, favour: number) => N.budget[charter].base + N.budget[charter].perFavour * favour;
 export const sailsOf = (charter: Charter, favour: number) => Math.min(N.sails[charter].cap, N.sails[charter].base + N.sails[charter].perFavour * favour);
+/** the purse a letter spends this year: the backers' budget, times the house's credit */
+export const purseOf = (s: ColonyState) => budgetOf(s.charter, s.favour) * s.budgetK;
 export const pushSettlersOf = (charter: Charter, year: number) => {
   const p = N.pushSettlers[charter];
   return p && year >= p.fromYear ? p.base + p.perYear * year : 0;
@@ -68,6 +70,67 @@ export const allyMarchOf = (s: ColonyState, n: Nation) => {
 };
 /** what the governor reckons a town can put up: right once the country is ranged, wrong by up to half before */
 export const reckonedHome = (s: ColonyState, n: Nation) => homeOf(n) * (1 + streamFor(s.seed, s.t, 'scout' + n.id).float(-1, 1) * N.scoutErr * (1 - s.range) * (n.near ? 1 : N.far.scout));
+
+// ---- the summer's work ---------------------------------------------------------------------
+/** tools' worth, from the iron the hands need and the iron there is */
+export const toolsOf = (ironNeed: number, iron: number) => 1 - N.ironShortPenalty * (1 - (ironNeed ? iron / ironNeed : 1));
+const shareTotal = (sp: Split) => (sp.food + sp.walls + sp.cargo + sp.build + sp.range + (sp.watch || 0)) || 1;
+/** a summer with more than a third of the hands on walls and watch: the labourers' grievance */
+export const overworked = (sp: Split) => (sp.walls + (sp.watch || 0)) / shareTotal(sp) > 0.35;
+/** the watch: how much of the field is covered, and the trained band's drill after this summer */
+export function coverOf(s: ColonyState, hands: number, sp: Split) {
+  const watch = hands * (sp.watch || 0) / shareTotal(sp);
+  return { cover: Math.min(1, watch / Math.max(1, popOf(s) * N.watchCover)), drill: Math.min(1, s.drill * (1 - N.drillDecay) + N.drillRate * watch / Math.max(1, popOf(s))) };
+}
+/** the share of the summer's field and cargo work a hostile neighbour leaves, with the watch as it is */
+export const outOf = (s: ColonyState) => (hostile(s) ? 1 - N.harassPenalty * (1 - s.cover) : 1);
+/** what the hands produce this summer: food grown, the wall after, cargo, the country ranged after, building done */
+export function yieldsOf(s: ColonyState, hands: number, sp: Split, tools: number, out: number, w: number) {
+  const tot = shareTotal(sp), h = (k: keyof Split) => hands * (sp[k] || 0) / tot;
+  const craftK = (1 + 2 * s.craft / Math.max(1, popOf(s))) * role(s, 'carpenter');
+  return {
+    food: h('food') * N.foodPerHand * fieldMult(s.fields) * knowOf(s) * w * tools * out * role(s, 'husbandman'),
+    walls: Math.min(N.wallMax, s.walls * (1 - N.wallDecay) + h('walls') * N.wallPerHand * tools * craftK),
+    cargo: h('cargo') * N.cargoPerHand * (1 + s.range) * tools * out * role(s, 'factor'),
+    range: Math.min(1, s.range + h('range') * N.rangePerHand),
+    build: h('build') * tools * craftK,
+  };
+}
+/** What a summer plan's hands would do, before the summer: an ordinary summer, the iron as it is, the
+ * watch as planned. The hands desk shows this; the turn resolves the same functions with the weather. */
+export function previewWork(s: ColonyState, sp: Split, press: boolean) {
+  const hands = handsOf(s, press), ironNeed = hands * N.ironUsePerHand * role(s, 'smith');
+  const c = coverOf(s, hands, sp);
+  const out = hostile(s) ? 1 - N.harassPenalty * (1 - c.cover) : 1;
+  return { ...yieldsOf(s, hands, sp, toolsOf(ironNeed, Math.min(s.iron, ironNeed)), out, 1), cover: c.cover, hands, out, overworked: overworked(sp) };
+}
+
+// ---- the ship ------------------------------------------------------------------------------
+/** What the backers load for a letter (or, with none, what they think fit). The letter desk shows this;
+ * the ship carries this. */
+export function ladingOf(s: ColonyState, letter: Load | null): Load {
+  const price = N.price[s.charter], budget = purseOf(s);
+  let want: Load | null = letter;
+  if (!want) { want = {}; for (const [k, share] of Object.entries(N.standard[s.charter])) want[k as Item] = (budget * share) / price[k as Item]; }
+  let cost = 0; const out: Record<string, number> = {};
+  for (const k of ITEMS) {            // the letter is filled in its own order until the money is gone
+    const q = Math.max(0, want[k] || 0), c = Math.min(q * price[k], budget - cost);
+    out[k] = c / price[k]; cost += c;
+  }
+  const lost = out.craft! * (1 - N.craftFound); out.craft! -= lost;   // "ask for carpenters and you get what the backers could find"
+  const into = s.charter === 'crown' ? 'sold' : 'gent';
+  out[into] = (out[into] || 0) + lost;
+  const people = out.lab! + out.craft! + out.sold! + out.fam! + (out.gent || 0);
+  out.gent = (out.gent || 0) + people * N.gentPerShip[s.charter];
+  out.lab! += pushSettlersOf(s.charter, yearOf(s));
+  if (s.charter === 'crown') out.food! += s.sold * N.crownVictuals;
+  // Nobody sails to a graveyard. (Round 1, sixth run: a fixed 60% on food starved 369 a life and
+  // still won, because the dead were replaced free.)
+  const willing = 1 - Math.min(N.graveyardMax, N.graveyard * s.diedYear);
+  for (const c of ['lab', 'craft', 'sold', 'fam', 'gent']) out[c]! *= willing;
+  return out;
+}
+
 
 // ---- the view: what a governor (bot or player) may see ---------------------------------------
 export function view(s: ColonyState): View {

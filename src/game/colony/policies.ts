@@ -1,8 +1,11 @@
 // The reference governors: fixed policies, each a written rule, built from parts so one part can be
-// swapped on the same seeds. A policy sees only the view (src/game/colony/derive.ts) and returns a
-// plan; it holds no state. Ported 2026-11-28 from prototypes/killgate/policies.js (round 4b).
+// swapped on the same seeds. A policy sees only the view (derive.ts) and returns a plan; it holds no
+// state. Ported 2026-11-28 from prototypes/killgate/policies.js (round 4b).
+//
+// The careful policy is also the steward: every desk opens with its plan for the half-year, and the
+// player changes what they will (docs/FRAME-desks.md). A player who changes nothing plays its life.
 //   policy({ order, neighbours, split, hunt, share, deputy, ration, sellPowder, envoy, pact, fortress, factions, concede })
-import type { Attend, Envoy, Governor, Load, NationView, Split, Stance, SummerPlan, View, WinterPlan, PactKind } from '../src/game/colony';
+import type { Attend, Envoy, Governor, Load, NationView, Split, Stance, SummerPlan, View, WinterPlan, PactKind } from './index';
 
 export interface PolicyOptions {
   order: 'ahead' | 'today';

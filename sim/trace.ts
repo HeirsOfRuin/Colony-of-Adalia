@@ -1,7 +1,7 @@
 // One life, turn by turn: reading one bad run beats reading a batch average.
 //   npm run trace -- [seed=1] [careful|careless] [company|crown] [site]
 import { newColony, step, popOf, standsNow, type Charter, type Site } from '../src/game/colony';
-import { careful, careless } from './policies';
+import { careful, careless } from '../src/game/colony/policies';
 
 const [seedArg, polArg, charterArg, siteArg] = process.argv.slice(2);
 const seed = Number(seedArg || 1), gov = polArg === 'careless' ? careless : careful;

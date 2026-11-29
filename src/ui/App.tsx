@@ -1,91 +1,319 @@
-// The screens. Reads the engine's view(), computes nothing. Same hooks as every scaffolded game,
-// so tools/smoke.mjs drives it unchanged: [data-act] for title and menu actions, .hud .turn for
-// the clock, [data-action] for choices, [data-tab] for tabs.
+// The desks (docs/FRAME-desks.md). Placeholder words, no art: Phase 2 of docs/DESIGN.md.
+// The screens read the colony's view and its derive.ts functions and compute nothing of their own;
+// every number shown is one the turn resolves with. Each desk opens with the steward's plan (the
+// careful policy) and the player changes what they will.
+//
+// Hooks for tools/smoke.mjs: [data-act] title and menu actions; .hud .turn the clock; [data-action]
+// the one button that ends the half-year (the first on the page); [data-tab] tabs. Every other
+// control uses data-set, so the smoke test's "first [data-action]" is always the season's end.
 import { useState } from 'preact/hooks';
-import type { ContentBundle } from '../content/schema';
-import { newGame, view, choose, startsOf, type GameState, type SceneView } from '../game/index';
-import { toSave, fromSave, encodeSaveCode, decodeSaveCode, SAVE_KEY } from '../game/save';
+import type { ComponentChildren } from 'preact';
+import {
+  N, ITEMS, FACTIONS, ROLES, view, ladingOf, purseOf, previewWork, defenceOf, strengthOf, pressing, popOf, companyWants, yearOf, knowOf,
+  newSession, begin, advice, finish, afterLife, over, inOffice, verdict, toSessionSave, fromSessionSave,
+  type Session, type SummerPlan, type WinterPlan, type Split, type Stance, type Envoy, type Item, type Faction, type Site, type Background, type Charter, type NationView,
+} from '../game/colony';
+import { encodeCode, decodeCode } from '@engine/savecode';
 import { STORAGE_OK, lsGet, lsSet } from './storage.js';
 
-function load(content: ContentBundle): GameState | null {
-  const raw = lsGet(SAVE_KEY);
+const KEY = 'colony-of-adalia.session.v1';
+const CODE = 'COLA1.';
+const r0 = (x: number) => Math.round(x);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const seasonOf = (t: number) => `${t % 2 === 0 ? 'Summer' : 'Winter'}, year ${Math.floor(t / 2) + 1}`;
+const tieWord = (rel: number) => (rel <= N.warBelow ? 'at war with you' : rel < -10 ? 'hostile' : rel < 10 ? 'wary' : rel < N.pactAbove ? 'friendly' : 'close');
+const griefWord = (g: number) => (g >= N.mutinyAt ? 'near rising' : g >= N.demandAt ? 'demanding' : g >= 30 ? 'grumbling' : 'content');
+const FACTION_WORD: Record<Faction, string> = { gent: 'Gentlemen', lab: 'Labourers and servants', sold: 'Soldiers', fam: 'Families' };
+const ITEM_WORD: Record<Item, string> = { powder: 'Powder (kegs)', iron: 'Iron', salt: 'Salt', goods: 'Trade goods', food: 'Rations', spec: 'Tradesmen for empty places', lab: 'Labourers', craft: 'Craftsmen', sold: 'Soldiers', fam: 'Families' };
+const ITEM_STEP: Record<Item, number> = { powder: 1, iron: 1, salt: 1, goods: 2, food: 10, spec: 1, lab: 2, craft: 1, sold: 1, fam: 1 };
+const JOBS: [keyof Split, string][] = [['food', 'Food'], ['walls', 'Walls'], ['cargo', 'Cargo for home'], ['range', 'Ranging the country'], ['watch', 'The watch']];
+
+function loadSaved(): Session | null {
+  const raw = lsGet(KEY);
   if (!raw) return null;
-  try { return fromSave(JSON.parse(raw), content).state; } catch { return null; }
+  try { return fromSessionSave(JSON.parse(raw)); } catch { return null; }
 }
-const paras = (t: string) => t.trim().split(/\n\s*\n/).map((p) => <p>{p}</p>);
+const save = (x: Session) => lsSet(KEY, JSON.stringify(toSessionSave(x)));
+// ?seed=N fixes the colony's seed: the phone smoke test plays a known life with it
+const randomSeed = () => { const q = Number(new URLSearchParams(location.search).get('seed')); if (Number.isInteger(q) && q > 0) return q; const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]! >>> 0; };
 
-export function App({ content }: { content: ContentBundle }) {
-  const [state, setState] = useState<GameState | null>(null);
-  const [tab, setTab] = useState<'story' | 'journal' | 'menu'>('story');
-  const [page, setPage] = useState(0);
-  const [note, setNote] = useState<string | null>(null);
-  const commit = (s: GameState | null) => { setState(s); setPage(0); if (s) lsSet(SAVE_KEY, JSON.stringify(toSave(s, content))); };
-  const begin = (start: string) => { commit(newGame(content, { start, seed: (Math.random() * 2 ** 31) >>> 0, name: 'Hal' })); setTab('story'); };
+// ---- small parts -------------------------------------------------------------------------------
+function Row({ k, v, hint }: { k: ComponentChildren; v: ComponentChildren; hint?: ComponentChildren }) {
+  return <tr><td>{k}{hint && <small class="hint"> {hint}</small>}</td><td class="num">{v}</td></tr>;
+}
+function Stepper({ label, value, onDec, onInc, decOff, incOff, note }: { label: string; value: string; onDec: () => void; onInc: () => void; decOff?: boolean; incOff?: boolean; note?: string }) {
+  return <div class="stepper"><span class="lab">{label}{note && <small>{note}</small>}</span>
+    <button data-set="dec" aria-label={`less ${label}`} disabled={decOff} onClick={onDec}>−</button><span class="val">{value}</span>
+    <button data-set="inc" aria-label={`more ${label}`} disabled={incOff} onClick={onInc}>+</button></div>;
+}
+function Choice<T extends string>({ value, options, onPick }: { value: T; options: [T, string, string?][]; onPick: (t: T) => void }) {
+  return <div class="choices">{options.map(([id, label, why]) => <button data-set={id} class={value === id ? 'on' : ''} disabled={!!why} title={why} onClick={() => onPick(id)}>{label}{why && <small>{why}</small>}</button>)}</div>;
+}
 
-  if (!state) {
-    const saved = load(content);
-    return (
-      <main class="title">
-        <h1>{content.config.title}</h1>
-        <p class="lede">{document.querySelector('meta[name="description"]')?.getAttribute('content')}</p>
-        {!STORAGE_OK && <p class="warn">This browser is refusing to store anything for this page, so progress will not be kept. Menu &gt; Save code still works.</p>}
-        <div class="stack">
-          {saved && <button class="primary" data-act="continue" onClick={() => setState(saved)}>Continue</button>}
-          {startsOf(content).map((id, i) => (
-            <button class={!saved && i === 0 ? 'primary' : ''} data-act={i === 0 ? 'new' : `new-${id}`} onClick={() => begin(id)}>
-              <strong>{content.starts[id]!.label}</strong><br /><small>{content.starts[id]!.summary}</small>
-            </button>
-          ))}
-        </div>
-      </main>
-    );
-  }
+// ---- the start ----------------------------------------------------------------------------------
+function Start({ onBegin, saved, onContinue }: { onBegin: (x: Session) => void; saved: Session | null; onContinue: () => void }) {
+  const [house, setHouse] = useState('');
+  const [site, setSite] = useState<Site | 'driven'>('contested');
+  const [bg, setBg] = useState<Background>('none');
+  const [charter, setCharter] = useState<Charter>(bg === 'merchant' ? 'company' : 'company');
+  return <main class="title">
+    <h1>Colony of Adalia</h1>
+    <p class="lede">{document.querySelector('meta[name="description"]')?.getAttribute('content')}</p>
+    {!STORAGE_OK && <p class="warn">This browser is refusing to store anything for this page, so progress will not be kept. Menu, then Save code, still works.</p>}
+    <div class="stack">{saved && <button class="primary" data-act="continue" onClick={onContinue}>Continue: the house of {saved.house}, {seasonOf(saved.colony.t)}</button>}</div>
+    <h2>A new colony</h2>
+    <label class="field">The house's name<input value={house} placeholder="Watson" onInput={(e) => setHouse((e.target as HTMLInputElement).value)} /></label>
+    <p class="hint">Codes from Knight of Adalia and House of Adalia come in a later build.</p>
+    <h3>Where the ship puts in</h3>
+    <Choice value={site} onPick={setSite} options={[['sheltered', 'A sheltered bay: both nations on this shore are curious, not hostile'], ['contested', 'A contested river: one nation wants you here, the other does not'], ['palisade', 'The palisade shore: both nations want you gone'], ['driven', 'Where the ship is driven: you will know at landing']]} />
+    <h3>Your house</h3>
+    <Choice value={bg} onPick={(b) => { setBg(b); setCharter(b === 'soldier' || b === 'oldHouse' ? 'crown' : 'company'); }} options={[['none', 'A plain start'], ['oldHouse', 'A younger child of an old house: standing, little money'], ['merchant', "A merchant's heir: credit, no name"], ['soldier', 'A soldier of the late wars: the men follow you, the backers do not'], ['disgrace', 'A house in disgrace: sent here to be forgotten']]} />
+    <h3>Whose colony</h3>
+    <Choice value={charter} onPick={setCharter} options={[['company', "A chartered company's: more ships, sooner, while the cargo pays"], ['crown', "The Crown's: soldiers and powder, and a slow court"]]} />
+    <div class="stack"><button class="primary" data-act="new" onClick={() => onBegin(newSession({ house, site, background: bg, charter, seed: randomSeed() }))}>Sail</button></div>
+  </main>;
+}
 
-  const v: SceneView = view(content, state);
-  const pages = v.text.split(/^\s*\[break\]\s*$/m).map((t) => t.trim()).filter(Boolean);
-  const last = page >= pages.length - 1;
-  const act = (id: string) => {
-    try { commit(choose(content, state, id).state); window.scrollTo(0, 0); } catch (e) { setNote((e as Error).message); }
+// ---- the desks --------------------------------------------------------------------------------
+type Tab = 'shore' | 'hands' | 'nations' | 'muster' | 'letter' | 'winter' | 'people' | 'more';
+
+function Shore({ x }: { x: Session }) {
+  const s = x.colony, v = view(s), p = pressing(s);
+  const now = x.chronicle.filter((c) => c.t === s.t);
+  const press: string[] = [];
+  if (p.food) press.push('food: less than a turn and a half in the store');
+  if (p.war) press.push('a nation is near war with you');
+  if (p.land) press.push('the colony is near the edge of the land it may use');
+  if (p.backers) press.push("the backers' patience is short");
+  if (p.powder) press.push('the magazine is low');
+  if (p.temper) press.push('the colony is in a bad temper');
+  if (p.fever) press.push('fever');
+  return <>
+    <h2>{seasonOf(s.t)}{x.chosenSite === 'driven' && s.t === 0 ? `: the ship put in on the ${s.site === 'palisade' ? 'palisade shore' : s.site === 'sheltered' ? 'sheltered bay' : 'contested river'}` : ''}</h2>
+    {now.length > 0 ? now.map((c) => c.lines.map((l) => <p>{l}</p>)) : <p class="hint">{s.t === 0 ? 'The ship that brought you rides at anchor. It will carry your first letter home.' : 'Nothing new this season yet.'}</p>}
+    <table class="ledger">
+      <Row k="People" v={r0(v.pop)} hint={`${r0(v.lab)} labourers, ${r0(v.craft)} craftsmen, ${r0(v.sold)} soldiers, ${r0(v.gent)} gentlemen, ${r0(v.fam)} family`} />
+      <Row k="Food" v={r0(v.food)} hint={`rations; the colony eats ${r0(v.pop)} a season`} />
+      <Row k="Powder" v={r0(v.powder)} hint="kegs" />
+      <Row k="Iron, salt, goods" v={`${r0(v.iron)} · ${r0(v.salt)} · ${r0(v.goods)}`} />
+      <Row k="The wall" v={v.walls.toFixed(1)} hint={`stands off ${r0(v.defence)}`} />
+      <Row k="Fields" v={v.fields} hint={`the land known: ${pct(knowOf(s))}`} />
+      <Row k="The backers' favour" v={r0(v.favour)} hint={`recalled below ${N.recallBelow}, two years running`} />
+      <Row k="Morale" v={r0(v.morale)} />
+    </table>
+    <h3>The nations</h3>
+    <table class="ledger">{v.nations.map((n) => <Row k={`${n.id}${n.near ? ' (near)' : ''}`} v={r0(n.rel)} hint={`${tieWord(n.rel)}${n.engaged ? '; at war with a neighbour' : ''}${n.truce ? '; truce' : ''}${s.pact === n.id ? `; your ${s.pactKind === 'client' ? 'client' : 'ally'}` : ''}`} />)}</table>
+    <h3>Pressing</h3>
+    {press.length ? <ul>{press.map((t) => <li>{t}</li>)}</ul> : <p class="empty">Nothing pressing.</p>}
+  </>;
+}
+
+function Hands({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: SummerPlan) => void }) {
+  const s = x.colony, sp = plan.split, w = previewWork(s, sp, plan.press);
+  const others = (k: keyof Split) => JOBS.filter(([j]) => j !== k).reduce((q, [j]) => q + (sp[j] || 0), 0);
+  const adj = (k: keyof Split, d: number) => {
+    const val = Math.max(0, Math.min(1 - others(k), (sp[k] || 0) + d));
+    const next = { ...sp, [k]: val }; next.build = Math.max(0, 1 - JOBS.reduce((q, [j]) => q + (next[j] || 0), 0));
+    set({ ...plan, split: next });
   };
-  return (
-    <>
-      <header class="hud"><span class="turn">{v.date}</span><span>{v.title}</span></header>
-      {note && <p class="banner">{note} <button onClick={() => setNote(null)}>OK</button></p>}
-      <main class="panel">
-        {tab === 'story' && <>
-          {v.card && page === 0 && <section class="card"><h2>{v.card.title}</h2>{v.card.subtitle && <p>{v.card.subtitle}</p>}{v.card.epigraph && <p class="hint">{v.card.epigraph}</p>}</section>}
-          {v.outcome?.text && page === 0 && <section class="outcome">{paras(v.outcome.text)}{v.outcome.changes.length > 0 && <p class="hint">{v.outcome.changes.join(' · ')}</p>}</section>}
-          {v.cause && <p class="hint">Because: {v.cause.text}</p>}
-          <h2>{v.title}</h2>
-          {paras(pages[Math.min(page, pages.length - 1)] ?? '')}
-          {v.ended
-            ? <>{(content.registry.endings[v.ended.ending]?.label ?? 'The end') !== v.title && <h2>{content.registry.endings[v.ended.ending]?.label ?? 'The end'}</h2>}{v.ended.cause && <p>{v.ended.cause}</p>}
-                <button class="primary" data-act="new" onClick={() => setState(null)}>Play again</button></>
-            : !last
-              ? <div class="stack"><button data-action="continue" onClick={() => setPage(page + 1)}>Continue ({page + 1} / {pages.length})</button></div>
-              : <div class="stack">{v.deadEnd && <p class="warn">No choice is open here: this is a content bug. Menu &gt; Save code, and send it with a note.</p>}
-                  {v.choices.map((c) => (
-                    <button data-action={c.id} disabled={!c.available} class={c.lethal ? 'danger' : ''} onClick={() => act(c.id)}>
-                      {c.text}
-                      {c.band && <small> · {c.band}{c.test ? `, ${c.test}` : ''}</small>}
-                      {c.warn && <><br /><small class="warn">{c.warn}</small></>}
-                      {!c.available && c.lockReason && <><br /><small>{c.lockReason}</small></>}
-                      {c.available && c.stakes.length > 0 && <><br /><small class="hint">{c.stakes.join(' · ')}</small></>}
-                    </button>
-                  ))}</div>}
-        </>}
-        {tab === 'journal' && <><h2>Journal</h2>{state.journal.length
-          ? <ol class="journal">{[...state.journal].reverse().map((j) => <li><strong>{j.sceneTitle ?? j.scene}</strong>: {j.choice}{j.changes.length > 0 && <small> ({j.changes.join(' · ')})</small>}</li>)}</ol>
-          : <p class="empty">Empty so far: every choice you make is written here.</p>}</>}
-        {tab === 'menu' && <><h2>Menu</h2><div class="stack">
-          <button data-act="code" onClick={async () => { const c = await encodeSaveCode(toSave(state, content)); try { await navigator.clipboard.writeText(c); setNote('Save code copied.'); } catch { setNote(c); } }}>Save code (copy)</button>
-          <button data-act="load-code" onClick={async () => { const t = prompt('Paste a save code'); if (!t) return; try { commit(fromSave(await decodeSaveCode(t.trim()), content).state); setTab('story'); } catch (e) { setNote(`That code did not load: ${(e as Error).message}`); } }}>Load a save code</button>
-          <button data-act="quit" onClick={() => setState(null)}>Back to the title</button></div>
-          <p class="hint">Saves live in this browser on this device. A save code moves a game to another.</p></>}
-      </main>
-      <nav class="tabs">
-        {(['story', 'journal', 'menu'] as const).map((t) => <button data-tab={t} class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}
-      </nav>
-    </>
-  );
+  const eat = popOf(s), after = s.food - eat + w.food, want = companyWants(yearOf(s), popOf(s));
+  return <>
+    <h2>The hands</h2>
+    <p class="hint">{r0(w.hands)} hands this summer. The steward's shares are set; building takes what is left. Figures are for an ordinary summer.</p>
+    {JOBS.map(([k, label]) => <Stepper label={label} value={pct(sp[k] || 0)} onDec={() => adj(k, -0.05)} onInc={() => adj(k, 0.05)} decOff={(sp[k] || 0) <= 0} incOff={(sp.build || 0) <= 0} />)}
+    <p>Building: {pct(sp.build)} of the hands, {w.build.toFixed(1)} points.</p>
+    {(sp.build || 0) <= 0 && <p class="hint">Every hand is spoken for, so no job can be raised: lower one first, and the hands go to building until you set them elsewhere.</p>}
+    <table class="ledger">
+      <Row k="Food grown" v={r0(w.food)} hint={`the store after the summer's eating: about ${r0(after)}; the winter needs ${r0(eat)}`} />
+      <Row k="The wall after" v={w.walls.toFixed(1)} />
+      <Row k="Cargo for home" v={r0(s.cargo + w.cargo)} hint={`the company wants ${r0(want)} this year`} />
+      <Row k="The country ranged" v={pct(w.range)} />
+      {s.nations.some((n) => n.rel < N.warBelow && !n.truce && !n.engaged) && <Row k="The field covered" v={pct(w.cover)} hint="a hostile neighbour picks off hands at the plough where the watch is thin" />}
+    </table>
+    {w.overworked && <p class="warn">More than a third of the hands on walls and watch: the labourers will grumble.</p>}
+    <h3>What to build</h3>
+    <Choice value={plan.build} onPick={(b) => set({ ...plan, build: b })} options={[['fields', 'Fields'], ['store', 'A storehouse', s.store >= N.storeMax ? 'there are enough' : undefined], ['mill', 'A powder mill', s.mill ? 'it is built' : s.craft < N.millCraft ? `needs ${N.millCraft} craftsmen` : undefined]]} />
+    <h3>The gentlemen</h3>
+    <Choice value={plan.press ? 'yes' : 'no'} onPick={(c) => set({ ...plan, press: c === 'yes' })} options={[['no', 'Leave them be'], ['yes', 'Press them to dig: more hands, and their grievance']]} />
+  </>;
+}
+
+function Nations({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: SummerPlan) => void }) {
+  const s = x.colony, v = view(s);
+  const stance = (n: NationView, st: Stance) => set({ ...plan, stance: { ...plan.stance, [n.id]: st } });
+  const parleyable = v.nations.filter((n) => n.rel < N.warBelow + 10 && !n.truce);
+  const errands: [string, string, string?][] = [['none', 'No errand']];
+  for (const n of parleyable) errands.push([`parley:${n.id}`, `Parley with ${n.id} (${N.parleyGoods} goods)`, s.goods < N.parleyGoods ? `needs ${N.parleyGoods} goods` : undefined]);
+  for (const b of v.nations.filter((n) => n.rel < -10)) for (const a of v.nations.filter((n) => n !== b && n.rel >= N.inciteAbove)) {
+    const pay = s.goods >= N.inciteGoods ? 'goods' : 'powder';
+    errands.push([`incite:${a.id}:${b.id}:${pay}`, `Set ${a.id} against ${b.id} (${pay === 'goods' ? `${N.inciteGoods} goods` : `${N.inciteKegs} kegs`}; their feud ${r0(a.feuds[b.id]!)})`, s.goods < N.inciteGoods && s.powder < N.inciteKegs ? 'nothing to pay with' : undefined]);
+  }
+  const friends = v.nations.filter((n) => n.rel >= 0);
+  for (const a of friends) for (const b of friends) if (a.id < b.id) errands.push([`mediate:${a.id}:${b.id}`, `Make peace between ${a.id} and ${b.id} (${N.mediateGoods} goods; feud ${r0(a.feuds[b.id]!)})`, s.goods < N.mediateGoods ? `needs ${N.mediateGoods} goods` : undefined]);
+  const cur = !plan.envoy ? 'none' : plan.envoy.kind === 'parley' ? `parley:${plan.envoy.a}` : plan.envoy.kind === 'incite' ? `incite:${plan.envoy.a}:${plan.envoy.b}:${plan.envoy.pay}` : `mediate:${plan.envoy.a}:${plan.envoy.b}`;
+  const pick = (id: string) => {
+    const [k, a, b, pay] = id.split(':');
+    const e: Envoy | undefined = k === 'parley' ? { kind: 'parley', a: a! } : k === 'incite' ? { kind: 'incite', a: a!, b: b!, pay: pay as 'goods' | 'powder' } : k === 'mediate' ? { kind: 'mediate', a: a!, b: b! } : undefined;
+    set({ ...plan, envoy: e });
+  };
+  return <>
+    <h2>The nations</h2>
+    {v.nations.map((n) => <section class="card">
+      <h3>{n.id} <small>{n.near ? 'on your doorstep' : 'a few days inland'}</small></h3>
+      <p>Tie {r0(n.rel)}: {tieWord(n.rel)}. {r0(n.pop)} people{n.grudge >= 1 ? `, a grudge of ${r0(n.grudge)}` : ''}{n.guns >= 1 ? `, ${r0(n.guns)} kegs of your powder` : ''}. They could send {r0(n.strength)} against your wall.</p>
+      <p class="hint">Feuds: {Object.entries(n.feuds).map(([o, f]) => `${o} ${r0(f)}`).join(', ')}{n.engaged ? '. At war with a neighbour now.' : ''}{n.truce ? '. A truce with you holds.' : ''}</p>
+      <Choice value={plan.stance[n.id] ?? 'ignore'} onPick={(st) => stance(n, st)} options={[
+        ['trade', n.rel < N.tradeAbove ? `Trade: they will not yet, so a gift (${N.giftCost} goods)` : 'Trade'],
+        ['ally', s.pact === n.id ? 'Keep the pact' : 'A pact', s.pact && s.pact !== n.id ? 'you have a pact already' : !s.pact && n.rel < N.pactAbove ? `needs a tie of ${N.pactAbove}` : undefined],
+        ['raid', 'Raid for corn: they will not forget'],
+        ['ignore', 'Leave them be']]} />
+    </section>)}
+    <Stepper label="Goods to each nation you trade with" value={plan.tradeGoods.toFixed(1)} onDec={() => set({ ...plan, tradeGoods: Math.max(0, plan.tradeGoods - 1) })} onInc={() => set({ ...plan, tradeGoods: plan.tradeGoods + 1 })} note={`a season wins a tie only if it keeps pace with the colony: ${v.friendshipPrice.toFixed(1)} a year, shared`} />
+    <h3>A pact, when you make one</h3>
+    <Choice value={plan.pactKind} onPick={(k) => set({ ...plan, pactKind: k })} options={[['equal', 'As equals: answer their calls, and they march for you in turn'], ['client', 'As your client: arm them, send them in front, take the land. They resent it']]} />
+    <h3>Their sick</h3>
+    <Choice value={plan.share ? 'yes' : 'no'} onPick={(c) => set({ ...plan, share: c === 'yes' })} options={[['yes', 'Nurse them, and ask for their healers'], ['no', 'Keep to your own']]} />
+    <h3>The envoy: one errand this summer</h3>
+    <Choice value={cur} onPick={pick} options={errands} />
+  </>;
+}
+
+function Muster({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: SummerPlan) => void }) {
+  const s = x.colony, v = view(s);
+  const targets = v.nations.filter((n) => n.rel < N.warBelow);
+  return <>
+    <h2>The muster</h2>
+    <p>Behind the wall the colony can stand off {r0(defenceOf(s))}{s.pact ? ', with your ally\'s men besides' : ''}. In the field it can put up {r0(v.force)}.</p>
+    <table class="ledger">{s.nations.map((n) => <Row k={n.id} v={r0(strengthOf(n))} hint={n.rel < N.warBelow ? 'at war with you: this is what could come' : 'what they could send, if they turned'} />)}</table>
+    <h3>A march (5 kegs)</h3>
+    {targets.length === 0 && <p class="empty">No nation is at war with you, so there is no one to march on.</p>}
+    <Choice value={plan.expedition ?? 'none'} onPick={(t) => set({ ...plan, expedition: t === 'none' ? undefined : t })} options={[['none', 'No march'], ...targets.map((n) => [n.id, `March on a town of ${n.id}: you ${r0(v.force)}${n.allyMarch ? ` and your ally ${r0(n.allyMarch)}` : ''}, they about ${r0(n.home)}${s.range < 1 ? ' (as you reckon it: the country is not all ranged)' : ''}`, s.powder < N.expeditionKegs ? `needs ${N.expeditionKegs} kegs` : undefined] as [string, string, string?])]} />
+    {s.pact && s.pactKind !== 'client' && <><h3>If your ally calls you out</h3><Choice value={plan.answerCall ? 'yes' : 'no'} onPick={(c) => set({ ...plan, answerCall: c === 'yes' })} options={[['yes', `Answer: ${N.callKegs} kegs and men; they owe you a march`], ['no', 'Refuse: the pact ends']]} /></>}
+    {s.pact && s.pactKind !== 'client' && <><h3>If your ally names a tribute</h3><Choice value={plan.payTribute ? 'yes' : 'no'} onPick={(c) => set({ ...plan, payTribute: c === 'yes' })} options={[['yes', `Pay it (${N.tribute} goods)`], ['no', 'Refuse it']]} /></>}
+  </>;
+}
+
+function Letter({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: SummerPlan) => void }) {
+  const s = x.colony, price = N.price[s.charter], L = plan.letter;
+  const load = ladingOf(s, s.shipHere ? L : null);
+  const cost = ITEMS.reduce((q, k) => q + Math.max(0, L[k] || 0) * price[k], 0);
+  const budget = purseOf(s);
+  const adj = (k: Item, d: number) => set({ ...plan, letter: { ...L, [k]: Math.max(0, (L[k] || 0) + d) } });
+  return <>
+    <h2>The letter home</h2>
+    {!s.shipHere && <p class="warn">No ship is here to carry a letter. The backers will load what they think fit.</p>}
+    <p class="hint">What you ask for lands a year from now at the soonest. The purse this year: {r0(budget)}; asked: {r0(cost)}. The backers fill the letter in this order until the money is gone.</p>
+    {ITEMS.map((k) => <Stepper label={ITEM_WORD[k]} value={`${r0(L[k] || 0)}`} note={`${price[k]} each; they will load ${r0(load[k] || 0)}`} onDec={() => adj(k, -ITEM_STEP[k])} onInc={() => adj(k, ITEM_STEP[k])} decOff={!(L[k]! > 0)} />)}
+    <p class="hint">Gentlemen come unasked, and craftsmen asked for are found one time in {r0(1 / N.craftFound * 10) / 10}: they will load {r0(load.gent || 0)} gentlemen.</p>
+  </>;
+}
+
+function Winter({ x, plan, set }: { x: Session; plan: WinterPlan; set: (p: WinterPlan) => void }) {
+  const s = x.colony, v = view(s), maxHunt = popOf(s) * N.huntKegsPerHead;
+  const top = [...FACTIONS].filter((f) => s[f] >= 3).sort((a, b) => s.griev[b] - s.griev[a])[0];
+  return <>
+    <h2>The winter</h2>
+    <p>The store holds {r0(s.food)} rations; the winter needs {r0(popOf(s) * (plan.ration === 'short' ? N.shortRation : 1))}. The magazine holds {r0(s.powder)} kegs.</p>
+    <Stepper label="Kegs to hunting" value={`${r0(Math.min(plan.hunt, maxHunt))}`} note={`each keg brings about ${r0(N.huntFoodPerKeg * (1 + 0.5 * s.range))} rations; at most ${r0(maxHunt)} can be used`} onDec={() => set({ ...plan, hunt: Math.max(0, Math.min(plan.hunt, maxHunt) - 1) })} onInc={() => set({ ...plan, hunt: Math.min(maxHunt, plan.hunt + 1) })} decOff={plan.hunt <= 0} incOff={plan.hunt >= maxHunt} />
+    <Stepper label="Corn to buy" value={`${r0(plan.buyCorn)}`} note="from nations above a tie of -10, for goods" onDec={() => set({ ...plan, buyCorn: Math.max(0, plan.buyCorn - 10) })} onInc={() => set({ ...plan, buyCorn: plan.buyCorn + 10 })} decOff={plan.buyCorn <= 0} />
+    <h3>Rations</h3>
+    <Choice value={plan.ration} onPick={(r) => set({ ...plan, ration: r })} options={[['full', 'Full'], ['short', `Short: a quarter less, and the labourers suffer`]]} />
+    <h3>Whom you hear this winter</h3>
+    <Choice value={plan.attend} onPick={(a) => set({ ...plan, attend: a })} options={[['colony', 'The colony as a whole'], ...FACTIONS.filter((f) => s[f] >= 1).map((f) => [`faction:${f}`, `${FACTION_WORD[f]} (${griefWord(s.griev[f])})`] as [WinterPlan['attend'], string]), ['deputy', `Your deputy: training ${pct(s.deputy)}`], ['health', 'Your own health']]} />
+    <h3>If a faction comes with a demand</h3>
+    {top && s.griev[top] >= N.demandAt - 15 ? FACTIONS.filter((f) => s[f] >= 3).map((f) => { const c = N.concede[f]; const ask = [c.goods && `${c.goods} goods`, c.powder && `${c.powder} kegs`, c.land && `land for ${c.land}`].filter(Boolean).join(', ');
+      return <><p>{FACTION_WORD[f]}: grievance {r0(s.griev[f])}, would ask {ask}.</p><Choice value={plan.concede[f] ? 'yes' : 'no'} onPick={(c2) => set({ ...plan, concede: { ...plan.concede, [f]: c2 === 'yes' } })} options={[['yes', 'Grant it'], ['no', 'Refuse it']]} /></>; })
+      : <p class="empty">No faction is near making a demand (they come at {N.demandAt}).</p>}
+    <p class="hint">Nations at war with you come in winter: the wall stands off {r0(v.defence)}.</p>
+  </>;
+}
+
+function People({ x }: { x: Session }) {
+  const s = x.colony;
+  return <>
+    <h2>The people</h2>
+    <h3>The named few</h3>
+    <table class="ledger">{ROLES.map((r) => <Row k={r[0]!.toUpperCase() + r.slice(1)} v={s.named[r] ? 'here' : 'empty'} hint={s.named[r] ? undefined : 'ask the letter for tradesmen'} />)}</table>
+    <h3>The factions</h3>
+    <table class="ledger">{FACTIONS.map((f) => <Row k={FACTION_WORD[f]} v={r0(s.griev[f])} hint={`${r0(s[f])} people; ${griefWord(s.griev[f])}`} />)}</table>
+    <p class="hint">A faction at {N.demandAt} comes with a demand; at {N.mutinyAt}, if it is {pct(N.mutinyWeight)} of the colony or more, it may rise.</p>
+    <h3>Your deputy</h3>
+    <p>{s.deputy > 0 ? `Trained ${pct(s.deputy)}. When you are gone, the successor decides as you would that often.` : 'No deputy trained yet. Hear your deputy in winter to train one.'}</p>
+  </>;
+}
+
+function More({ x, onQuit, onLoad, note }: { x: Session; onQuit: () => void; onLoad: (x: Session) => void; note: (t: string) => void }) {
+  return <>
+    {x.colony.govAlive && x.colony.t % 2 === 0 && <People x={x} />}
+    <h2>The chronicle</h2>
+    {x.chronicle.length ? <ol class="journal">{[...x.chronicle].reverse().map((c) => <li><strong>{seasonOf(c.t)}</strong>: {c.lines.join(' ')}</li>)}</ol> : <p class="empty">Empty so far: every season is written here.</p>}
+    <h2>Menu</h2>
+    <div class="stack">
+      <button data-act="code" onClick={async () => { const c = await encodeCode(CODE, toSessionSave(x)); try { await navigator.clipboard.writeText(c); note('Save code copied.'); } catch { note(c); } }}>Save code (copy)</button>
+      <button data-act="load-code" onClick={async () => { const t = prompt('Paste a save code'); if (!t) return; try { onLoad(fromSessionSave(await decodeCode(CODE, t.trim()))); } catch (e) { note(`That code did not load: ${(e as Error).message}`); } }}>Load a save code</button>
+      <button data-act="quit" onClick={onQuit}>Back to the title</button>
+    </div>
+    <p class="hint">Saves live in this browser on this device. A save code moves a game to another.</p>
+    <h3>Notes</h3>
+    <p class="hint">Sickness in this game is softer than it was. In the real colonies of the Americas, new sicknesses emptied whole nations; here they come in waves both ways and end nobody. That is a choice, not history.</p>
+    <p class="hint">Every number in the colony is tuned for play, not taken from a source.</p>
+  </>;
+}
+
+function End({ x }: { x: Session }) {
+  const v = verdict(x);
+  const why: Record<string, string> = { stands: 'The colony outlasted you.', recalled: 'The backers recalled you.', mutiny: 'Your own people rose.', abandoned: 'They took the ship home.', starved: 'Too few were left to hold the place.', overrun: 'The colony was overrun.' };
+  return <>
+    <h2>{v.stood ? 'It stood' : 'It fell'}</h2>
+    <p>{why[v.why ?? ''] ?? ''}{v.after && !v.stood ? ' It did not outlast you by the ten years.' : ''}</p>
+    <table class="ledger"><Row k="Year" v={v.year + 1} /><Row k="People" v={v.people} /><Row k="Born there" v={v.born} /><Row k="Land" v={v.land} hint="people it has leave to hold" /><Row k="Makes its own powder" v={v.mill ? 'yes' : 'no'} /></table>
+  </>;
+}
+
+// ---- the app ----------------------------------------------------------------------------------
+export function App() {
+  const [x, setX] = useState<Session | null>(null);
+  const [tab, setTab] = useState<Tab>('shore');
+  const [plan, setPlan] = useState<SummerPlan | WinterPlan | null>(null);
+  const [planT, setPlanT] = useState(-1);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [, redraw] = useState(0);
+
+  const commit = (n: Session) => { if (inOffice(n)) begin(n); save(n); setX(n); setPlan(null); setPlanT(-1); redraw((k) => k + 1); };
+
+  if (!x) { const saved = loadSaved(); return <Start saved={saved} onContinue={() => saved && commit(saved)} onBegin={(n) => { setTab('shore'); commit(n); }} />; }
+
+  const s = x.colony, summer = s.t % 2 === 0, alive = inOffice(x), done = over(x);
+  const tabs: [Tab, string][] = done || !alive ? [['shore', 'Shore'], ['more', 'More']] : summer
+    ? [['shore', 'Shore'], ['hands', 'Hands'], ['nations', 'Nations'], ['muster', 'Muster'], ['letter', 'Letter'], ['more', 'More']]
+    : [['shore', 'Shore'], ['winter', 'Winter'], ['people', 'People'], ['more', 'More']];
+  const cur = tabs.some(([t]) => t === tab) ? tab : 'shore';
+  // the plan on the desks: the player's edits for this turn, or else the steward's advice, worked out now
+  const live = alive && !done ? (plan && planT === s.t ? plan : advice(x)) : null;
+  const setLive = (p: SummerPlan | WinterPlan) => { setPlan(p); setPlanT(s.t); };
+  const endSeason = () => { if (!live) return; try { finish(x, live); commit(x); setTab('shore'); window.scrollTo(0, 0); } catch (e) { setMsg((e as Error).message); } };
+  const sp = live as SummerPlan, wp = live as WinterPlan;
+  const ready = !!live;
+  return <>
+    <header class="hud"><span class="turn">{done ? `The end, year ${Math.floor(s.t / 2) + 1}` : seasonOf(s.t)}</span><span>The house of {x.house}</span></header>
+    {msg && <p class="banner">{msg} <button data-set="ok" onClick={() => setMsg(null)}>OK</button></p>}
+    <div class="bar">
+      {done ? <button class="primary" data-act="new" onClick={() => setX(null)}>Play again</button>
+        : !alive ? <button class="primary" data-action="after" onClick={() => { afterLife(x); commit(x); setTab('shore'); }}>The governor is gone: watch the ten years after</button>
+          : <button class="primary" data-action="end" disabled={!ready} onClick={endSeason}>{summer ? 'End the summer' : 'End the winter'}</button>}
+      {alive && !done && <small class="hint">The steward's plan is set on every desk; change what you will.</small>}
+    </div>
+    <main class="panel">
+      {done && cur === 'shore' && <End x={x} />}
+      {!done && cur === 'shore' && <Shore x={x} />}
+      {ready && summer && cur === 'hands' && <Hands x={x} plan={sp} set={setLive} />}
+      {ready && summer && cur === 'nations' && <Nations x={x} plan={sp} set={setLive} />}
+      {ready && summer && cur === 'muster' && <Muster x={x} plan={sp} set={setLive} />}
+      {ready && summer && cur === 'letter' && <Letter x={x} plan={sp} set={setLive} />}
+      {ready && !summer && cur === 'winter' && <Winter x={x} plan={wp} set={setLive} />}
+      {!summer && cur === 'people' && <People x={x} />}
+      {cur === 'more' && <More x={x} note={setMsg} onQuit={() => setX(null)} onLoad={(n) => { commit(n); setTab('shore'); }} />}
+    </main>
+    <nav class="tabs">{tabs.map(([t, label]) => <button data-tab={t} class={cur === t ? 'on' : ''} onClick={() => setTab(t)}>{label}</button>)}</nav>
+  </>;
 }

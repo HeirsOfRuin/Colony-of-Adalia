@@ -8,12 +8,12 @@
 import { N, ROLES, FACTIONS, type Faction } from './numbers';
 import { streamFor, type Rng } from './rng';
 import {
-  allyMarchOf, budgetOf, byId, clamp, companyWants, defenceOf, feudOf, fieldCost, fieldMult, flagWallsOf, forceOf, handsOf, hazardOf,
-  homeOf, hostile, hottest, knowOf, pairKey, patience, popOf, pressing, pushSettlersOf, role, sailsOf, shareOf, standingOf,
-  strengthOf, tieGood, view, yearOf,
+  allyMarchOf, byId, clamp, companyWants, coverOf, defenceOf, feudOf, fieldCost, flagWallsOf, forceOf, handsOf, hazardOf,
+  homeOf, hostile, hottest, ladingOf, outOf, overworked, pairKey, patience, popOf, pressing, role, sailsOf, shareOf, standingOf,
+  strengthOf, tieGood, toolsOf, view, yearOf, yieldsOf,
 } from './derive';
 import {
-  ITEMS, KLASSES, type ColonyState, type Ended, type Governor, type Item, type Klass, type Load, type Nation, type NewColony,
+  KLASSES, type ColonyState, type Ended, type Governor, type Klass, type Load, type Nation, type NewColony,
   type SummerPlan, type WinterPlan,
 } from './types';
 
@@ -76,29 +76,6 @@ function spend(s: ColonyState, item: 'powder' | 'iron' | 'salt' | 'goods', q: nu
 }
 
 // ---- the ship -------------------------------------------------------------------------------
-function lading(s: ColonyState, letter: Load | null): Load {
-  const price = N.price[s.charter], budget = budgetOf(s.charter, s.favour) * s.budgetK;
-  let want: Load | null = letter;
-  if (!want) { want = {}; for (const [k, share] of Object.entries(N.standard[s.charter])) want[k as Item] = (budget * share) / price[k as Item]; }
-  let cost = 0; const out: Record<string, number> = {};
-  for (const k of ITEMS) {            // the letter is filled in its own order until the money is gone
-    const q = Math.max(0, want[k] || 0), c = Math.min(q * price[k], budget - cost);
-    out[k] = c / price[k]; cost += c;
-  }
-  const lost = out.craft! * (1 - N.craftFound); out.craft! -= lost;   // "ask for carpenters and you get what the backers could find"
-  const into = s.charter === 'crown' ? 'sold' : 'gent';
-  out[into] = (out[into] || 0) + lost;
-  const people = out.lab! + out.craft! + out.sold! + out.fam! + (out.gent || 0);
-  out.gent = (out.gent || 0) + people * N.gentPerShip[s.charter];
-  out.lab! += pushSettlersOf(s.charter, yearOf(s));
-  if (s.charter === 'crown') out.food! += s.sold * N.crownVictuals;
-  // Nobody sails to a graveyard. (Round 1, sixth run: a fixed 60% on food starved 369 a life and
-  // still won, because the dead were replaced free.)
-  const willing = 1 - Math.min(N.graveyardMax, N.graveyard * s.diedYear);
-  for (const c of ['lab', 'craft', 'sold', 'fam', 'gent']) out[c]! *= willing;
-  return out;
-}
-
 function shipSeason(s: ColonyState) {
   const r = streamFor(s.seed, s.t, 'ship');
   // A new route loses ships and lands them short; a slow court is another matter. Perfect ships:
@@ -153,7 +130,7 @@ function backers(s: ColonyState, letterIn: Load) {
   s.favour = clamp(s.favour, 0, 100);
   s.strikes = s.favour < N.recallBelow ? s.strikes + 1 : 0;
   if (s.strikes >= N.recallStrikes && s.govAlive) return end(s, 'recalled');
-  if (s.onTime || r.chance(sailsOf(s.charter, s.favour))) s.inbound.push({ due: s.t + 2, load: lading(s, letter) });
+  if (s.onTime || r.chance(sailsOf(s.charter, s.favour))) s.inbound.push({ due: s.t + 2, load: ladingOf(s, letter) });
 }
 
 // ---- summer ---------------------------------------------------------------------------------
@@ -176,22 +153,16 @@ function summer(s: ColonyState, plan: SummerPlan) {
     const dead = n.pop * d; n.pop -= dead; s.stats.nationFeverDead += dead; n.fever = 0;
   }
   const ironNeed = hands * N.ironUsePerHand * role(s, 'smith'), iron = spend(s, 'iron', ironNeed);
-  const tools = 1 - N.ironShortPenalty * (1 - (ironNeed ? iron / ironNeed : 1));
-  const sp = plan.split, tot = (sp.food + sp.walls + sp.cargo + sp.build + sp.range + (sp.watch || 0)) || 1;
-  if ((sp.walls + (sp.watch || 0)) / tot > 0.35) s.griev.lab += N.griev.lab.overwork;   // digging and standing guard, not their own plots
-  const h = (k: keyof typeof sp) => hands * (sp[k] || 0) / tot;
+  const tools = toolsOf(ironNeed, iron);
+  const sp = plan.split;
+  if (overworked(sp)) s.griev.lab += N.griev.lab.overwork;   // digging and standing guard, not their own plots
   // the watch: men under arms keep the field hands safe from a hostile neighbour, and drill
-  s.cover = Math.min(1, h('watch') / Math.max(1, popOf(s) * N.watchCover));
-  s.drill = Math.min(1, s.drill * (1 - N.drillDecay) + N.drillRate * h('watch') / Math.max(1, popOf(s)));
-  const out = hostile(s) ? 1 - N.harassPenalty * (1 - s.cover) : 1;
+  const c = coverOf(s, hands, sp); s.cover = c.cover; s.drill = c.drill;
+  const out = outOf(s);
   if (hostile(s) && s.cover < 1) lose(s, r.range(0, N.watchDeaths) * (1 - s.cover), 'killed');   // men picked off at the plough
-  const craftK = (1 + 2 * s.craft / Math.max(1, popOf(s))) * role(s, 'carpenter');
-
-  s.food += h('food') * N.foodPerHand * fieldMult(s.fields) * knowOf(s) * w * tools * out * role(s, 'husbandman');
-  s.walls = Math.min(N.wallMax, s.walls * (1 - N.wallDecay) + h('walls') * N.wallPerHand * tools * craftK);
-  s.cargo += h('cargo') * N.cargoPerHand * (1 + s.range) * tools * out * role(s, 'factor');
-  s.range = Math.min(1, s.range + h('range') * N.rangePerHand);
-  const bp = h('build') * tools * craftK;
+  const y = yieldsOf(s, hands, sp, tools, out, w);
+  s.food += y.food; s.walls = y.walls; s.cargo += y.cargo; s.range = y.range;
+  const bp = y.build;
   if (plan.build === 'mill' && !s.mill && s.craft >= N.millCraft) { s.millWork += bp; if (s.millWork >= N.millCost) s.mill = true; }
   else if (plan.build === 'store' && s.store < N.storeMax) { s.buildWork += bp; if (s.buildWork >= N.storeCost) { s.buildWork -= N.storeCost; s.store++; } }
   else { s.buildWork += bp; while (s.fields < 10 && s.buildWork >= fieldCost(s.fields)) { s.buildWork -= fieldCost(s.fields); s.fields++; } }
@@ -476,21 +447,26 @@ function winter(s: ColonyState, plan: WinterPlan) {
 
 // ---- the turn -------------------------------------------------------------------------------
 /**
- * One half-year. After the governor's death the successor decides as `governor` with probability
- * `skill` (his deputy's training) times N.successorBest, and as `fallback` otherwise.
+ * The first half of a turn, before the governor decides: in summer, the ship (or no ship).
+ * A screen calls this, shows the result, and asks for the plan; endTurn resolves it. step() is
+ * the two together for a bot. (Split in Phase 2; the fingerprint proves the split neutral.)
  */
-export function step(s: ColonyState, governor: Governor, skill = 1, fallback: Governor | null = null): void {
-  let gov = governor;
-  if (!s.govAlive && fallback && !streamFor(s.seed, s.t, 'successor').chance(skill * N.successorBest)) gov = fallback;
+export function beginTurn(s: ColonyState): void {
   s.sickNow = false; s.loseN = 0;
   if (s.t % 2 === 0) {
     s.plan = s.plan || { share: false };
     shipSeason(s);
     if (popOf(s) < N.minPop) return end(s, 'starved');   // the clock does not move: the colony is gone
-    const plan = gov.summer(view(s)); s.plan = plan;
-    summer(s, plan);
+  }
+}
+
+/** The second half: the governor's plan resolved, and the clock moves. */
+export function endTurn(s: ColonyState, plan: SummerPlan | WinterPlan): void {
+  if (s.t % 2 === 0) {
+    s.plan = plan as SummerPlan;
+    summer(s, plan as SummerPlan);
   } else {
-    winter(s, gov.winter(view(s)));
+    winter(s, plan as WinterPlan);
     s.used = { ...s.usedNow }; s.usedNow = { powder: 0, iron: 0, salt: 0, goods: 0 };
     s.diedYear = s.diedNow; s.diedNow = 0;
   }
@@ -503,6 +479,21 @@ export function step(s: ColonyState, governor: Governor, skill = 1, fallback: Go
   s.t++;
   if (s.ended) s.stats.standingEnd = standingOf(s);
   if (s.t === N.firstTen && !s.ended) s.stats.at20 = { pop: popOf(s), inOffice: s.govAlive, powder: s.powder, rel: s.nations.map((n) => n.rel) };
+}
+
+/** Who decides this turn: the governor, or after his death his successor, who decides as the governor
+ * would with probability `skill` (the deputy's training) times N.successorBest, and as `fallback` otherwise. */
+export function deciderOf(s: ColonyState, governor: Governor, skill = 1, fallback: Governor | null = null): Governor {
+  if (!s.govAlive && fallback && !streamFor(s.seed, s.t, 'successor').chance(skill * N.successorBest)) return fallback;
+  return governor;
+}
+
+/** One half-year, decided by a governor (a bot). */
+export function step(s: ColonyState, governor: Governor, skill = 1, fallback: Governor | null = null): void {
+  const gov = deciderOf(s, governor, skill, fallback);
+  beginTurn(s);
+  if (s.ended) return;
+  endTurn(s, s.t % 2 === 0 ? gov.summer(view(s)) : gov.winter(view(s)));
 }
 
 /** Has the colony outlasted its governor by the ten years the win asks? */

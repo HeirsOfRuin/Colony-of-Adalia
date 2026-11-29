@@ -51,18 +51,37 @@ button small { display: block; color: var(--ink-dim); }
 .panel { flex: 1; padding: 1rem; }
 .hint, .empty { color: var(--ink-dim); }
 .tabs {
-  position: sticky; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-  background: var(--bg); border-top: 1px solid var(--line); padding-bottom: var(--sa-bottom);
+  position: sticky; bottom: 0; z-index: 3; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  grid-auto-columns: minmax(0, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: var(--sa-bottom);
 }
-.tabs button { border: 0; border-radius: 0; text-align: center; background: transparent; }
+.tabs button { border: 0; border-radius: 0; text-align: center; background: transparent; min-width: 0; padding: 0 .15em; font-size: .92rem; overflow-wrap: anywhere; }
 .tabs button.on { color: var(--accent); font-weight: 600; }
 
 .ledger { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
 .ledger td { padding: .3em .2em; border-bottom: 1px solid var(--line); }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: .6em; }
 
 .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .55); display: flex; align-items: flex-end; justify-content: center; z-index: 5; }
 .sheet { background: var(--panel); width: 100%; max-width: 600px; border-radius: 14px 14px 0 0; padding: 1.2rem 1rem calc(1rem + var(--sa-bottom)); max-height: 85dvh; overflow: auto; }
 textarea { width: 100%; font: 12px/1.3 ui-monospace, monospace; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+
+/* the desks (Phase 2: placeholder, no art; the look is Phase 3) */
+h3 { font-size: 1.05rem; margin: 1.1em 0 .4em; }
+.bar { position: sticky; top: calc(2.6rem + var(--sa-top)); z-index: 1; background: var(--bg); padding: .5rem 1rem; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: .25rem; }
+.bar button { width: 100%; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: .7rem .8rem; margin-bottom: .8rem; }
+.card h3 { margin-top: 0; }
+.choices { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .6rem; }
+.choices button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 35%, var(--panel)); }
+.stepper { display: grid; grid-template-columns: 1fr var(--tap) 4.2rem var(--tap); align-items: center; gap: .4rem; margin-bottom: .45rem; }
+.stepper .lab small { display: block; color: var(--ink-dim); font-size: .85em; }
+.stepper button { text-align: center; padding: 0; }
+.stepper .val { text-align: center; font-variant-numeric: tabular-nums; }
+.field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .6rem; }
+.field input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: var(--tap); padding: 0 .7em; }
+.journal { padding-left: 1.2rem; }
+.journal li { margin-bottom: .4rem; }
+.ledger td small { display: block; }
+td { overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
