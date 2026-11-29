@@ -325,9 +325,12 @@ scene, and the canon sheet.
 ## 14. For the author
 
 1. **The verdict on the look, the density and the beats** (`FRAME-look.md`,
-   four questions; screenshots sent).
-2. **The canon sheet.** Four nations, six possible feuds, a coast. The three
-   calibration scenes and everything after them wait for it.
+   four questions; screenshots in `docs/look/`).
+2. **The canon sheet**, drafted for mark-up: `CANON-draft.md`. The scenes wait
+   for it.
+3. **The history check** (`HISTORY.md`, four questions): the first year is far
+   gentler than any real colony's; ships are fewer; gentlemen are fewer;
+   selling powder is not an offence at home.
 
 ## 15. Decisions log
 
@@ -336,6 +339,7 @@ decisions in full.
 
 | Date | Decision |
 |---|---|
+| 2026-11-29 | On "Keep going": fault C fixed (the gentlemen rise; careful 47.8 ±1.6%, 1,000 seeds); the canon sheet drafted for the author (`CANON-draft.md`); a first source check of the history (`HISTORY.md`), with four departures put to the author |
 | 2026-11-29 | Phase 3 part one on "Go ahead" (the recommendation was the look first): the ship's log look, the fight in three beats (standard beats proved identical to the one-step march), the envoy in two steps. `FRAME-look.md`. The scenes wait for the canon sheet |
 | 2026-11-29 | Phase 2 built on "Go ahead": the desks (`FRAME-desks.md`). The steward's advice fills every desk; a session that takes it lives the careful life exactly (6 seeds); a whole life plays through the page at 390 px (61 clicks) |
 | 2026-11-28 | Approved; the title is *Colony of Adalia*. "Go ahead with your recommendations. Colony of Adalia keeps it tied to the trilogy". The recommendations: the cargo floor (round 4b), difficulty by site, `FRAME-start.md`'s answers, Phase 1. Phase 1 built: the port plays the same 5,000 of 5,000 runs as the prototype, and the gate's tables are identical at 67,000 runs |

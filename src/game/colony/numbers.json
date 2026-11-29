@@ -205,6 +205,8 @@
  "mutinyAt": 70,
  "mutinyWeight": 0.15,
  "mutinyChance": 0.35,
+ "gentNoProfitBelow": 50,
+ "gentLead": 2,
  "hazardHunger": 0.012,
  "healthCut": 0.5,
  "deputyStep": 0.07,
@@ -470,7 +472,7 @@
   "gent": {
    "press": 9,
    "noProfit": 3,
-   "idle": 2,
+   "idle": 3,
    "granted": -25
   },
   "lab": {

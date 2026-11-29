@@ -395,7 +395,7 @@ function war(s: ColonyState, r: Rng) {
 function factions(s: ColonyState, plan: WinterPlan, r: Rng) {
   const g = s.griev, G = N.griev;
   if (popOf(s) > s.landFree) g.lab += G.lab.landless;
-  if (s.favour < 35) g.gent += G.gent.noProfit;
+  if (s.favour < N.gentNoProfitBelow) g.gent += G.gent.noProfit;
   g.gent += G.gent.idle;
   if (s.goods < 2) g.sold += G.sold.unpaid;
   if (s.named.minister) g.fam += G.fam.minister;
@@ -420,7 +420,7 @@ function factions(s: ColonyState, plan: WinterPlan, r: Rng) {
   }
   s.stats.griefPeak = Math.max(s.stats.griefPeak, ...FACTIONS.map((x) => g[x]));
   for (const x of FACTIONS) {
-    if (g[x] < N.mutinyAt || shareOf(s, x) < N.mutinyWeight) continue;
+    if (g[x] < N.mutinyAt || shareOf(s, x) * (x === 'gent' ? N.gentLead : 1) < N.mutinyWeight) continue;
     if (r.chance(N.mutinyChance * (g[x] - N.mutinyAt) / (100 - N.mutinyAt))) { s.stats.mutinyBy = x; return end(s, 'mutiny'); }
   }
 }

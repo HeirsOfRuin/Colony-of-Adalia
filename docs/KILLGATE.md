@@ -18,6 +18,27 @@ Round 4b is the current verdict; `npm run gate` reproduces it exactly from the
 game's own rules. Rounds 3, 2 and 1 are kept
 below as the record, and their tables are from the model as it was then.
 
+## Fault C: the gentlemen rise (2026-11-29)
+
+Round 4b's fault C: every mutiny measured was the labourers'; the gentlemen
+who came to get rich and will not dig were a grievance with no teeth. Three
+numbers changed (`numbers.yaml`): their grievance grows 3 a turn idle (was 2);
+the backers' disfavour stings them below 50 (was 35); and a gentlemen's rising
+needs half as many of them as any other faction's (`gentLead: 2`), because they
+lead the others. The labourers still rise most, as a starving colony's would.
+
+1,000 seeds an arm, ±1 SE:
+
+| | Before | After |
+|---|---|---|
+| Careful governor (hears the angriest faction) | 49.3 ±1.6% win; mutinies: labourers 63, gentlemen 0 | **47.8 ±1.6%**; labourers 69, **gentlemen 4** |
+| Hears the colony as a whole | 45.1%; labourers 118 | 44.0%; labourers 107, **gentlemen 20** |
+| Hears no one, grants nothing | 9.7%; labourers 637, gentlemen 0 | 6.3%; labourers 581, **gentlemen 100** |
+| Granting a demand (careful minus never) | +1.5 ±0.5 | +1.7 ±0.5 (fault D stands) |
+| Sites, careful: sheltered / contested / palisade | 55.9 / 45.5 / 25.8 | 55.6 / 43.8 / 23.8 |
+| Perfect ships at year ten; losses in the first ten years | +15.9; 51.9% | +15.9 (unchanged); 50.4% |
+| Crown, careful | 47.4 | 47.4 (no change: its gentlemen are few) |
+
 ## The march in three beats (2026-11-29, Phase 3)
 
 `FRAME-war.md` section 5 and `FRAME-look.md`. The standard beats (in force,

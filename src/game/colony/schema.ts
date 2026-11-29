@@ -37,7 +37,7 @@ const FLAT = [
   'inciteHeat', 'inciteAbove', 'inciteFound', 'inciteFoundTie', 'inciteFoundGrudge', 'inciteUsed', 'mediateGoods', 'mediateCool', 'mediateTie',
   'busyFight', 'engagedTurns', 'bloodyRepulse', 'repulseLoss', 'respect', 'beatenHeat', 'owedMarch', 'clientKegs', 'clientHeat', 'clientMarch',
   'clientLoss', 'clientResent', 'clientWarriorGrudge', 'takeLand', 'tieFurs', 'tieParley', 'tieIncite', 'tieLand', 'supportAbove', 'supportCorn',
-  'supportHelp', 'heard', 'heardAll', 'demandAt', 'demandEvery', 'refused', 'mutinyAt', 'mutinyWeight', 'mutinyChance', 'hazardHunger', 'healthCut',
+  'supportHelp', 'heard', 'heardAll', 'demandAt', 'demandEvery', 'refused', 'mutinyAt', 'mutinyWeight', 'mutinyChance', 'gentNoProfitBelow', 'gentLead', 'hazardHunger', 'healthCut',
   'deputyStep', 'deputyDies', 'deputyHeir', 'successionFavour', 'successionMorale', 'successorBest',
 ] as const;
 type FlatKey = (typeof FLAT)[number];

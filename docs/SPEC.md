@@ -239,7 +239,7 @@ This page is the whole brief; the chat it came from is gone. In order:
 ## Open for the author
 
 1. ~~A title.~~ *Colony of Adalia* (2026-11-28).
-2. The new world's canon sheet: its nations, names and coast.
+2. The new world's canon sheet: its nations, names and coast. *A draft for the author's mark-up: `docs/CANON-draft.md` (2026-11-29).*
 
 ## Decisions
 

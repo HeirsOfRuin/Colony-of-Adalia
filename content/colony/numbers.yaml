@@ -282,7 +282,7 @@ factions: [gent, lab, sold, fam]
 griev:
   decay: 0.12
   base: 15
-  gent: { press: 9, noProfit: 3, idle: 2, granted: -25 }
+  gent: { press: 9, noProfit: 3, idle: 3, granted: -25 }   # idle was 2 (fault C)
   lab: { hunger: 10, short: 4, deaths: 60, overwork: 4, landless: 4, granted: -25 }
   sold: { noPowder: 10, killed: 50, unpaid: 3, repulse: -8, granted: -25 }
   fam: { fever: 6, breach: 14, deaths: 40, minister: -3, granted: -25 }
@@ -299,6 +299,8 @@ concede:
 mutinyAt: 70
 mutinyWeight: 0.15
 mutinyChance: 0.35
+gentNoProfitBelow: 50                # the gentlemen's shares are worth nothing while the backers' favour is below this (was 35; fault C, 2026-11-29)
+gentLead: 2                          # a gentlemen's rising needs half as many of them: they lead others (fault C, 2026-11-29)
 backgrounds:
   none: {}
   oldHouse: { favour: 20, budget: 0.9 }           # standing, little money: the court listens
