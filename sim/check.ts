@@ -44,7 +44,9 @@ const parts: Record<string, Partial<PolicyOptions>> = {
   'partisan marches': { neighbours: 'partisan', expedition: true }, 'isolate': { neighbours: 'isolate' }, 'no envoy': { envoy: 'none' }, 'envoy: playoff': { envoy: 'playoff' },
   'envoy: mediate': { envoy: 'mediate' }, 'client pact, marches': { neighbours: 'partisan', pact: 'client', expedition: true }, 'fortress': { fortress: true },
   'factions: colony': { factions: 'colony' }, 'factions: ignore': { factions: 'ignore' }, 'never concede': { concede: false }, 'no watch': { noWatch: true },
-  'no cargo floor': { cargoFloor: 0 }, 'hunt: early': { hunt: 'early' }, 'hunt: always': { hunt: 'always' }, 'hunt: never': { hunt: 'never' },
+  'no cargo floor': { cargoFloor: 0 },
+  'march by stealth': { neighbours: 'partisan', expedition: true, approach: 'stealth' }, 'march, close with steel': { neighbours: 'partisan', expedition: true, meeting: 'steel' },
+  'march, offer terms': { neighbours: 'partisan', expedition: true, after: 'terms' }, 'march, withdraw': { neighbours: 'partisan', expedition: true, after: 'withdraw' }, 'march, fall back': { neighbours: 'partisan', expedition: true, meeting: 'fallBack' }, 'hunt: early': { hunt: 'early' }, 'hunt: always': { hunt: 'always' }, 'hunt: never': { hunt: 'never' },
   'share: false': { share: false }, 'deputy: false': { deputy: false }, 'ration: full': { ration: 'full' }, 'sellPowder': { sellPowder: true },
   ...Object.fromEntries((Object.keys(SPLITS) as (keyof typeof SPLITS)[]).map((k) => ['split: ' + k, { split: k }])),
 };
@@ -61,4 +63,10 @@ for (const background of ['oldHouse', 'merchant', 'soldier', 'disgrace'] as Back
 differs('nobody named', (seed) => run(seed, careful, { noNames: true }));
 differs('ships on time', (seed) => run(seed, careful, { onTime: true }));
 differs('successor fallback', (seed) => run(seed, careful, { fallback: careful }));
+// each beat against the same pact and march fought the standard way, not against the careful governor
+const marchBase = seeds.map((seed) => snap(run(seed, policy({ neighbours: 'partisan', expedition: true }))));
+for (const [name, o] of [['by stealth', { approach: 'stealth' }], ['close with steel', { meeting: 'steel' }], ['offer terms', { after: 'terms' }], ['withdraw', { after: 'withdraw' }], ['fall back', { meeting: 'fallBack' }]] as [string, Partial<PolicyOptions>][]) {
+  const k = seeds.filter((seed, i) => snap(run(seed, policy({ neighbours: 'partisan', expedition: true, ...o }))) !== marchBase[i]).length;
+  if (k < n / 10) { inert++; console.log(`INERT  beat ${name}: changes ${k} of ${n} seeds against the standard march`); } else console.log(`ok  beat ${name.padEnd(17)} changes ${k} of ${n} seeds against the standard march`);
+}
 if (inert) { console.error(`${inert} inert part(s)`); process.exit(1); }

@@ -5,7 +5,8 @@
 // The careful policy is also the steward: every desk opens with its plan for the half-year, and the
 // player changes what they will (docs/FRAME-desks.md). A player who changes nothing plays its life.
 //   policy({ order, neighbours, split, hunt, share, deputy, ration, sellPowder, envoy, pact, fortress, factions, concede })
-import type { Attend, Envoy, Governor, Load, NationView, Split, Stance, SummerPlan, View, WinterPlan, PactKind } from './index';
+import type { Attend, Beats, Envoy, Governor, Load, NationView, Split, Stance, SummerPlan, View, WinterPlan, PactKind } from './index';
+import { N } from './numbers';
 
 export interface PolicyOptions {
   order: 'ahead' | 'today';
@@ -18,6 +19,8 @@ export interface PolicyOptions {
   pact: PactKind; fortress: boolean;
   factions: 'hear' | 'colony' | 'ignore'; concede: boolean;
   answerCall?: boolean; payTribute?: boolean; noWatch?: boolean; cargoFloor?: number;
+  /** how a march is fought: by stealth where it can be, the meeting, the morning after (the standard beats when absent) */
+  approach?: Beats['approach']; meeting?: Beats['meeting']; after?: Beats['after'];
 }
 
 /** powder the governor wants in the magazine */
@@ -151,14 +154,16 @@ export function policy(over: Partial<PolicyOptions> = {}): Policy {
         else stance[n.id] = 'ignore';
       }
       const build = v.fields < 6 ? 'fields' : v.store < 2 ? 'store' : !v.mill && v.craft >= 6 ? 'mill' : 'fields';
+      // march only on a neighbour already at war with us, and only with a quarter more than his town can put up
+      const target = o.expedition ? v.nations.find((n) => n.rel < -30 && v.force + n.allyMarch > n.home * 1.25 && v.powder >= 10) : undefined;
       const k = Math.max(1, Object.values(stance).filter((x) => x === 'trade' || x === 'ally').length);
       return {
         split: o.split === 'adaptive' ? adaptive(v, o) : SPLITS[o.split], stance, sellPowder: sell, share: o.share,
         tradeGoods: Math.min(v.goods * 0.8 / k, Math.max(2, v.friendshipPrice / k)),
         envoy: envoy(v, o), pactKind: o.pact, buyLand: o.neighbours === 'trade' || o.neighbours === 'partisan', build, press: v.food < v.pop * 0.8,
         answerCall: o.answerCall !== false, payTribute: o.payTribute !== false,
-        // march only on a neighbour already at war with us, and only with a quarter more than his town can put up
-        expedition: o.expedition ? v.nations.find((n) => n.rel < -30 && v.force + n.allyMarch > n.home * 1.25 && v.powder >= 10)?.id : undefined,
+        expedition: target?.id,
+        beats: target && (o.approach || o.meeting || o.after) ? { approach: o.approach === 'stealth' && (v.range >= N.stealthRange || target.allyMarch > 0) ? 'stealth' : 'force', meeting: o.meeting ?? 'volley', after: o.after ?? 'press' } : undefined,
         letter: letter(v, o.order, o),
       };
     },

@@ -11,7 +11,7 @@ import type { ComponentChildren } from 'preact';
 import {
   N, ITEMS, FACTIONS, ROLES, view, ladingOf, purseOf, previewWork, defenceOf, strengthOf, pressing, popOf, companyWants, yearOf, knowOf,
   newSession, begin, advice, finish, afterLife, over, inOffice, verdict, toSessionSave, fromSessionSave,
-  type Session, type SummerPlan, type WinterPlan, type Split, type Stance, type Envoy, type Item, type Faction, type Site, type Background, type Charter, type NationView,
+  type Session, type SummerPlan, type WinterPlan, type Split, type Stance, type Envoy, type Item, type Faction, type Site, type Background, type Charter, type NationView, type Beats, STANDARD_BEATS,
 } from '../game/colony';
 import { encodeCode, decodeCode } from '@engine/savecode';
 import { STORAGE_OK, lsGet, lsSet } from './storage.js';
@@ -38,8 +38,22 @@ const save = (x: Session) => lsSet(KEY, JSON.stringify(toSessionSave(x)));
 const randomSeed = () => { const q = Number(new URLSearchParams(location.search).get('seed')); if (Number.isInteger(q) && q > 0) return q; const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]! >>> 0; };
 
 // ---- small parts -------------------------------------------------------------------------------
+/** a tie, -100..100, drawn from the middle */
+function TieMeter({ rel }: { rel: number }) {
+  const w = Math.min(50, Math.abs(rel) / 2), left = rel >= 0 ? 50 : 50 - w;
+  return <div class="meter tie" role="img" aria-label={`tie ${r0(rel)} of 100`}><span style={{ left: `${left}%`, width: `${w}%`, background: rel <= N.warBelow ? 'var(--alarm)' : rel < -10 ? 'var(--warn)' : rel < N.pactAbove ? 'var(--good)' : 'var(--accent)' }} /></div>;
+}
+/** a grievance, 0..100, with the demand and mutiny lines marked */
+function GriefMeter({ g }: { g: number }) {
+  return <div class="meter" role="img" aria-label={`grievance ${r0(g)} of 100`}><span style={{ left: '0', width: `${Math.min(100, g)}%`, background: g >= N.mutinyAt ? 'var(--alarm)' : g >= N.demandAt ? 'var(--warn)' : 'var(--accent)' }} />
+    <i class="mark" style={{ left: `${N.demandAt}%` }} /><i class="mark" style={{ left: `${N.mutinyAt}%` }} /></div>;
+}
+const cardClass = (rel: number) => `card ${rel <= N.warBelow ? 'war' : rel < -10 ? 'hostile' : rel < N.pactAbove ? 'friend' : 'close'}`;
 function Row({ k, v, hint }: { k: ComponentChildren; v: ComponentChildren; hint?: ComponentChildren }) {
   return <tr><td>{k}{hint && <small class="hint"> {hint}</small>}</td><td class="num">{v}</td></tr>;
+}
+function Row2({ k, v, hint }: { k: ComponentChildren; v: ComponentChildren; hint?: ComponentChildren }) {
+  return <table class="ledger" style={{ marginBottom: 0 }}><Row k={k} v={v} hint={hint} /></table>;
 }
 function Stepper({ label, value, onDec, onInc, decOff, incOff, note }: { label: string; value: string; onDec: () => void; onInc: () => void; decOff?: boolean; incOff?: boolean; note?: string }) {
   return <div class="stepper"><span class="lab">{label}{note && <small>{note}</small>}</span>
@@ -89,7 +103,7 @@ function Shore({ x }: { x: Session }) {
   if (p.temper) press.push('the colony is in a bad temper');
   if (p.fever) press.push('fever');
   return <>
-    <h2>{seasonOf(s.t)}{x.chosenSite === 'driven' && s.t === 0 ? `: the ship put in on the ${s.site === 'palisade' ? 'palisade shore' : s.site === 'sheltered' ? 'sheltered bay' : 'contested river'}` : ''}</h2>
+    <h2>The shore{x.chosenSite === 'driven' && s.t === 0 ? `: the ship put in on the ${s.site === 'palisade' ? 'palisade shore' : s.site === 'sheltered' ? 'sheltered bay' : 'contested river'}` : ''}</h2>
     {now.length > 0 ? now.map((c) => c.lines.map((l) => <p>{l}</p>)) : <p class="hint">{s.t === 0 ? 'The ship that brought you rides at anchor. It will carry your first letter home.' : 'Nothing new this season yet.'}</p>}
     <table class="ledger">
       <Row k="People" v={r0(v.pop)} hint={`${r0(v.lab)} labourers, ${r0(v.craft)} craftsmen, ${r0(v.sold)} soldiers, ${r0(v.gent)} gentlemen, ${r0(v.fam)} family`} />
@@ -141,25 +155,27 @@ function Hands({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: Summer
 function Nations({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: SummerPlan) => void }) {
   const s = x.colony, v = view(s);
   const stance = (n: NationView, st: Stance) => set({ ...plan, stance: { ...plan.stance, [n.id]: st } });
-  const parleyable = v.nations.filter((n) => n.rel < N.warBelow + 10 && !n.truce);
-  const errands: [string, string, string?][] = [['none', 'No errand']];
-  for (const n of parleyable) errands.push([`parley:${n.id}`, `Parley with ${n.id} (${N.parleyGoods} goods)`, s.goods < N.parleyGoods ? `needs ${N.parleyGoods} goods` : undefined]);
-  for (const b of v.nations.filter((n) => n.rel < -10)) for (const a of v.nations.filter((n) => n !== b && n.rel >= N.inciteAbove)) {
-    const pay = s.goods >= N.inciteGoods ? 'goods' : 'powder';
-    errands.push([`incite:${a.id}:${b.id}:${pay}`, `Set ${a.id} against ${b.id} (${pay === 'goods' ? `${N.inciteGoods} goods` : `${N.inciteKegs} kegs`}; their feud ${r0(a.feuds[b.id]!)})`, s.goods < N.inciteGoods && s.powder < N.inciteKegs ? 'nothing to pay with' : undefined]);
-  }
-  const friends = v.nations.filter((n) => n.rel >= 0);
-  for (const a of friends) for (const b of friends) if (a.id < b.id) errands.push([`mediate:${a.id}:${b.id}`, `Make peace between ${a.id} and ${b.id} (${N.mediateGoods} goods; feud ${r0(a.feuds[b.id]!)})`, s.goods < N.mediateGoods ? `needs ${N.mediateGoods} goods` : undefined]);
-  const cur = !plan.envoy ? 'none' : plan.envoy.kind === 'parley' ? `parley:${plan.envoy.a}` : plan.envoy.kind === 'incite' ? `incite:${plan.envoy.a}:${plan.envoy.b}:${plan.envoy.pay}` : `mediate:${plan.envoy.a}:${plan.envoy.b}`;
-  const pick = (id: string) => {
-    const [k, a, b, pay] = id.split(':');
-    const e: Envoy | undefined = k === 'parley' ? { kind: 'parley', a: a! } : k === 'incite' ? { kind: 'incite', a: a!, b: b!, pay: pay as 'goods' | 'powder' } : k === 'mediate' ? { kind: 'mediate', a: a!, b: b! } : undefined;
-    set({ ...plan, envoy: e });
+  // the envoy in two steps: which errand, then whom (Phase 3: the list of every pair was twelve buttons)
+  const e = plan.envoy;
+  const kind = e?.kind ?? 'none';
+  const setEnvoy = (n: Envoy | undefined) => set({ ...plan, envoy: n });
+  const payWith = (): 'goods' | 'powder' => (s.goods >= N.inciteGoods ? 'goods' : 'powder');
+  const parleyWhy = (n: NationView) => (n.rel >= N.warBelow + 10 ? 'not at or near war with you' : n.truce ? 'a truce holds' : s.goods < N.parleyGoods ? `needs ${N.parleyGoods} goods` : undefined);
+  const inciteWhy = (n: NationView) => (n.rel < N.inciteAbove ? 'will not receive your envoy' : s.goods < N.inciteGoods && s.powder < N.inciteKegs ? 'nothing to pay with' : undefined);
+  const mediateWhy = (n: NationView) => (n.rel < 0 ? 'does not trust you enough' : s.goods < N.mediateGoods ? `needs ${N.mediateGoods} goods` : undefined);
+  const others = (a: string) => v.nations.filter((n) => n.id !== a);
+  const firstOK = (why: (n: NationView) => string | undefined) => v.nations.find((n) => !why(n));
+  const pickKind = (k: string) => {
+    if (k === 'none') return setEnvoy(undefined);
+    if (k === 'parley') { const n = firstOK(parleyWhy); return setEnvoy(n ? { kind: 'parley', a: n.id } : undefined); }
+    if (k === 'incite') { const b = [...v.nations].sort((p, q) => p.rel - q.rel)[0]!, a = others(b.id).find((n) => !inciteWhy(n)); return setEnvoy(a ? { kind: 'incite', a: a.id, b: b.id, pay: payWith() } : undefined); }
+    const a = firstOK(mediateWhy), b = a && others(a.id).find((n) => !mediateWhy(n)); setEnvoy(a && b ? { kind: 'mediate', a: a.id, b: b.id } : undefined);
   };
   return <>
     <h2>The nations</h2>
-    {v.nations.map((n) => <section class="card">
+    {v.nations.map((n) => <section class={cardClass(n.rel)}>
       <h3>{n.id} <small>{n.near ? 'on your doorstep' : 'a few days inland'}</small></h3>
+      <TieMeter rel={n.rel} />
       <p>Tie {r0(n.rel)}: {tieWord(n.rel)}. {r0(n.pop)} people{n.grudge >= 1 ? `, a grudge of ${r0(n.grudge)}` : ''}{n.guns >= 1 ? `, ${r0(n.guns)} kegs of your powder` : ''}. They could send {r0(n.strength)} against your wall.</p>
       <p class="hint">Feuds: {Object.entries(n.feuds).map(([o, f]) => `${o} ${r0(f)}`).join(', ')}{n.engaged ? '. At war with a neighbour now.' : ''}{n.truce ? '. A truce with you holds.' : ''}</p>
       <Choice value={plan.stance[n.id] ?? 'ignore'} onPick={(st) => stance(n, st)} options={[
@@ -174,7 +190,17 @@ function Nations({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: Summ
     <h3>Their sick</h3>
     <Choice value={plan.share ? 'yes' : 'no'} onPick={(c) => set({ ...plan, share: c === 'yes' })} options={[['yes', 'Nurse them, and ask for their healers'], ['no', 'Keep to your own']]} />
     <h3>The envoy: one errand this summer</h3>
-    <Choice value={cur} onPick={pick} options={errands} />
+    <Choice value={kind} onPick={pickKind} options={[['none', 'No errand'],
+      ['parley', `Parley for a truce (${N.parleyGoods} goods)`, firstOK(parleyWhy) ? undefined : v.nations.some((n) => n.rel < N.warBelow + 10 && !n.truce) ? `needs ${N.parleyGoods} goods` : 'no nation is at or near war with you'],
+      ['incite', `Set one nation against another (${N.inciteGoods} goods or ${N.inciteKegs} kegs)`, v.nations.some((n) => !inciteWhy(n)) ? undefined : v.nations.some((n) => n.rel >= N.inciteAbove) ? `nothing to pay with: needs ${N.inciteGoods} goods or ${N.inciteKegs} kegs` : 'no nation will receive your envoy'],
+      ['mediate', `Make peace between two friends (${N.mediateGoods} goods)`, v.nations.filter((n) => !mediateWhy(n)).length >= 2 ? undefined : v.nations.filter((n) => n.rel >= 0).length < 2 ? 'needs two nations that trust you' : `needs ${N.mediateGoods} goods`]]} />
+    {e?.kind === 'parley' && <><p class="hint">With whom?</p><Choice value={e.a} onPick={(a) => setEnvoy({ kind: 'parley', a })} options={v.nations.map((n) => [n.id, `${n.id} (tie ${r0(n.rel)}${n.grudge >= 1 ? `, grudge ${r0(n.grudge)}` : ''}${n.beaten ? ', lately beaten: they will listen' : ''})`, parleyWhy(n)] as [string, string, string?])} /></>}
+    {e?.kind === 'incite' && <><p class="hint">Against whom?</p><Choice value={e.b} onPick={(b) => { const a = e.a === b ? others(b).find((n) => !inciteWhy(n))?.id : e.a; setEnvoy(a ? { ...e, a, b } : undefined); }} options={v.nations.map((n) => [n.id, `${n.id} (tie ${r0(n.rel)}; could send ${r0(n.strength)})`] as [string, string])} />
+      <p class="hint">Whom do you send the envoy to, with gifts and tales about {e.b}?</p><Choice value={e.a} onPick={(a) => setEnvoy({ ...e, a })} options={others(e.b).map((n) => [n.id, `${n.id} (their feud with ${e.b}: ${r0(n.feuds[e.b]!)}${n.rel < -10 ? '; another enemy of yours' : ''})`, inciteWhy(n)] as [string, string, string?])} />
+      <Choice value={e.pay} onPick={(pay) => setEnvoy({ ...e, pay })} options={[['goods', `Pay in goods (${N.inciteGoods})`, s.goods < N.inciteGoods ? 'not enough goods' : undefined], ['powder', `Pay in powder (${N.inciteKegs} kegs): it arms them`, s.powder < N.inciteKegs ? 'not enough powder' : undefined]]} />
+      <p class="hint">A hot feud makes a fight likelier this summer. Found out, {e.b} turns harder against you.</p></>}
+    {e?.kind === 'mediate' && <><p class="hint">Between whom?</p><Choice value={e.a} onPick={(a) => setEnvoy({ ...e, a, b: e.b === a ? others(a).find((n) => !mediateWhy(n))?.id ?? e.b : e.b })} options={v.nations.map((n) => [n.id, n.id, mediateWhy(n)] as [string, string, string?])} />
+      <Choice value={e.b} onPick={(b) => setEnvoy({ ...e, b })} options={others(e.a).map((n) => [n.id, `${n.id} (their feud with ${e.a}: ${r0(n.feuds[e.a]!)})`, mediateWhy(n)] as [string, string, string?])} /></>}
   </>;
 }
 
@@ -188,8 +214,24 @@ function Muster({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: Summe
     <h3>A march (5 kegs)</h3>
     {targets.length === 0 && <p class="empty">No nation is at war with you, so there is no one to march on.</p>}
     <Choice value={plan.expedition ?? 'none'} onPick={(t) => set({ ...plan, expedition: t === 'none' ? undefined : t })} options={[['none', 'No march'], ...targets.map((n) => [n.id, `March on a town of ${n.id}: you ${r0(v.force)}${n.allyMarch ? ` and your ally ${r0(n.allyMarch)}` : ''}, they about ${r0(n.home)}${s.range < 1 ? ' (as you reckon it: the country is not all ranged)' : ''}`, s.powder < N.expeditionKegs ? `needs ${N.expeditionKegs} kegs` : undefined] as [string, string, string?])]} />
+    {plan.expedition && <Beats3 x={x} plan={plan} set={set} />}
     {s.pact && s.pactKind !== 'client' && <><h3>If your ally calls you out</h3><Choice value={plan.answerCall ? 'yes' : 'no'} onPick={(c) => set({ ...plan, answerCall: c === 'yes' })} options={[['yes', `Answer: ${N.callKegs} kegs and men; they owe you a march`], ['no', 'Refuse: the pact ends']]} /></>}
     {s.pact && s.pactKind !== 'client' && <><h3>If your ally names a tribute</h3><Choice value={plan.payTribute ? 'yes' : 'no'} onPick={(c) => set({ ...plan, payTribute: c === 'yes' })} options={[['yes', `Pay it (${N.tribute} goods)`], ['no', 'Refuse it']]} /></>}
+  </>;
+}
+
+/** The march in three beats (docs/FRAME-war.md section 5). Each order says what it does and costs, never what will happen. */
+function Beats3({ x, plan, set }: { x: Session; plan: SummerPlan; set: (p: SummerPlan) => void }) {
+  const s = x.colony, b: Beats = plan.beats ?? STANDARD_BEATS, n = view(s).nations.find((q) => q.id === plan.expedition);
+  const put = (p: Partial<Beats>) => set({ ...plan, beats: { ...b, ...p } });
+  const canStealth = s.range >= N.stealthRange || (n?.allyMarch ?? 0) > 0;
+  return <>
+    <h3>The approach</h3>
+    <Choice value={b.approach} onPick={(approach) => put({ approach })} options={[['force', 'In force: drums and colours, no surprise. Far outmatched, they may ask terms before a shot, if terms are what you came for'], ['stealth', 'By stealth: surprise counts for much, unless you are found on the way', canStealth ? undefined : `needs the country ${pct(N.stealthRange)} ranged, or an ally's guide`]]} />
+    <h3>The meeting</h3>
+    <Choice value={b.meeting} onPick={(meeting) => put({ meeting })} options={[['volley', `Volley and hold: ${N.expeditionKegs} kegs, few dead`], ['steel', `Close with steel: ${N.steelKegs} kegs, twice the dead`], ['fallBack', 'Fall back: give up the object and keep the men; they will have seen you flinch']]} />
+    <h3>The morning after, if it is carried</h3>
+    <Choice value={b.after} onPick={(after) => put({ after })} options={[['press', `Press it: burn the corn, take up to ${N.carriedCorn} rations; the grudge is long`], ['terms', `Offer terms: a tribute of ${N.termsGoods} goods, no corn; half the grudge`], ['withdraw', 'Withdraw: no plunder, the least grudge']]} />
   </>;
 }
 
@@ -235,7 +277,7 @@ function People({ x }: { x: Session }) {
     <h3>The named few</h3>
     <table class="ledger">{ROLES.map((r) => <Row k={r[0]!.toUpperCase() + r.slice(1)} v={s.named[r] ? 'here' : 'empty'} hint={s.named[r] ? undefined : 'ask the letter for tradesmen'} />)}</table>
     <h3>The factions</h3>
-    <table class="ledger">{FACTIONS.map((f) => <Row k={FACTION_WORD[f]} v={r0(s.griev[f])} hint={`${r0(s[f])} people; ${griefWord(s.griev[f])}`} />)}</table>
+    {FACTIONS.map((f) => <div><Row2 k={FACTION_WORD[f]} v={r0(s.griev[f])} hint={`${r0(s[f])} people; ${griefWord(s.griev[f])}`} /><GriefMeter g={s.griev[f]} /></div>)}
     <p class="hint">A faction at {N.demandAt} comes with a demand; at {N.mutinyAt}, if it is {pct(N.mutinyWeight)} of the colony or more, it may rise.</p>
     <h3>Your deputy</h3>
     <p>{s.deputy > 0 ? `Trained ${pct(s.deputy)}. When you are gone, the successor decides as you would that often.` : 'No deputy trained yet. Hear your deputy in winter to train one.'}</p>
@@ -264,7 +306,8 @@ function End({ x }: { x: Session }) {
   const v = verdict(x);
   const why: Record<string, string> = { stands: 'The colony outlasted you.', recalled: 'The backers recalled you.', mutiny: 'Your own people rose.', abandoned: 'They took the ship home.', starved: 'Too few were left to hold the place.', overrun: 'The colony was overrun.' };
   return <>
-    <h2>{v.stood ? 'It stood' : 'It fell'}</h2>
+    <h2>The end</h2>
+    <p class={`verdict ${v.stood ? 'stood' : 'fell'}`}>{v.stood ? 'It stood' : 'It fell'}</p>
     <p>{why[v.why ?? ''] ?? ''}{v.after && !v.stood ? ' It did not outlast you by the ten years.' : ''}</p>
     <table class="ledger"><Row k="Year" v={v.year + 1} /><Row k="People" v={v.people} /><Row k="Born there" v={v.born} /><Row k="Land" v={v.land} hint="people it has leave to hold" /><Row k="Makes its own powder" v={v.mill ? 'yes' : 'no'} /></table>
   </>;
@@ -295,7 +338,7 @@ export function App() {
   const sp = live as SummerPlan, wp = live as WinterPlan;
   const ready = !!live;
   return <>
-    <header class="hud"><span class="turn">{done ? `The end, year ${Math.floor(s.t / 2) + 1}` : seasonOf(s.t)}</span><span>The house of {x.house}</span></header>
+    <header class="hud"><span class="turn">{done ? `The end, year ${Math.floor(s.t / 2) + 1}` : seasonOf(s.t)}</span><span class="house">The house of {x.house}</span></header>
     {msg && <p class="banner">{msg} <button data-set="ok" onClick={() => setMsg(null)}>OK</button></p>}
     <div class="bar">
       {done ? <button class="primary" data-act="new" onClick={() => setX(null)}>Play again</button>

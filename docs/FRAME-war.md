@@ -102,6 +102,8 @@ One military order a summer. Winter is for standing to.
 
 ### 5. How a fight plays out
 
+*Built 2026-11-29 (`FRAME-look.md`); measured in `KILLGATE.md`, "The march in three beats".*
+
 Three beats, one order each. Each order states what it does and what it costs;
 it never promises a result (the workshop's rule for combat). The roll moves the
 odds by about a fifth; it never decides what beats what. Handing the fight to

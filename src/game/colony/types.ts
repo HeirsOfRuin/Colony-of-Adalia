@@ -27,6 +27,9 @@ export interface Ship { due: number; load: Load; late?: boolean }
 export type Stance = 'trade' | 'ally' | 'gift' | 'raid' | 'ignore';
 export type PactKind = 'equal' | 'client';
 export type Build = 'fields' | 'store' | 'mill';
+/** a march in three beats (docs/FRAME-war.md section 5) */
+export interface Beats { approach: 'force' | 'stealth'; meeting: 'volley' | 'steel' | 'fallBack'; after: 'press' | 'terms' | 'withdraw' }
+export const STANDARD_BEATS: Beats = { approach: 'force', meeting: 'volley', after: 'press' };
 export interface Split { food: number; walls: number; cargo: number; build: number; range: number; watch?: number }
 export type Envoy =
   | { kind: 'parley'; a: string }
@@ -47,6 +50,8 @@ export interface SummerPlan {
   answerCall: boolean;
   payTribute: boolean;
   expedition?: string | undefined;
+  /** how the march is fought; the standard beats when absent */
+  beats?: Beats | undefined;
   letter: Load;
 }
 export type Attend = 'colony' | 'deputy' | 'health' | `faction:${Faction}`;
@@ -73,6 +78,7 @@ export interface Stats {
   standingAtDeath: number | null; firstAtDeath: boolean; standingEnd: number | null; griefPeak: number;
   namedDead: number; namedSent: number; calls: number; callsRefused: number; expeditions: number; carried: number; routs: number;
   feudFights: number; pactYears: number; bloody: number; sailedHome: boolean;
+  beats: { stealth: number; found: number; bloodless: number; steel: number; fellBack: number; terms: number; withdrew: number };
 }
 
 export interface ColonyState {

@@ -30,6 +30,7 @@ const FLAT = [
   'fightLoss', 'sideCost', 'friendshipPrice', 'pactAbove', 'pactBreaks', 'pactHelp', 'allyMarch', 'pactCorn', 'pactTarget', 'busyDiv', 'callKegs',
   'callRivalTie', 'callRivalGrudge', 'callTie', 'callPlunder', 'refuseCall', 'raidRivalTie', 'hegemon', 'tribute', 'tributeRefused', 'watchCover',
   'drillRate', 'drillDecay', 'drillArms', 'expeditionKegs', 'homeEdge', 'carried', 'standOff', 'carriedPop', 'carriedCorn', 'carriedGrudge', 'routShare',
+  'stealthRange', 'stealthEdge', 'stealthFound', 'stealthCaught', 'termsAbove', 'termsAsked', 'steelKegs', 'steelDead', 'fallBackRel', 'termsGoods', 'termsGrudge', 'withdrawGrudge',
   'namedRisk', 'namedMorale', 'specFound', 'shipFever', 'crossOver', 'crossOverNoContact', 'tradeFever', 'nurseCut', 'nurseHands', 'nurseTie',
   'nurseGrudge', 'refuseTie', 'refuseGrudge', 'healerTie', 'healerAbove', 'moraleRest', 'moralePull', 'desertBelow', 'desert', 'abandonBelow',
   'deathMorale', 'know0', 'knowYear', 'knowRange', 'newRoute', 'routeYears', 'abandonDied', 'hardYear', 'homeBy', 'inciteGoods', 'inciteKegs',

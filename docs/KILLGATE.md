@@ -18,6 +18,40 @@ Round 4b is the current verdict; `npm run gate` reproduces it exactly from the
 game's own rules. Rounds 3, 2 and 1 are kept
 below as the record, and their tables are from the model as it was then.
 
+## The march in three beats (2026-11-29, Phase 3)
+
+`FRAME-war.md` section 5 and `FRAME-look.md`. The standard beats (in force,
+volley and hold, press it) are the one-step march of rounds 2 to 4b: the
+fingerprint is unchanged with the new statistic set aside (25 arms x 30 seeds),
+and every table of round 4b below prints identically (79 arms x 1,000 seeds =
+79,000 runs; the twelve new arms are this table).
+
+Win %, 1,000 seeds each, ±1 SE, paired against the standard march:
+
+| Order | Random landing, equal pact that marches | Palisade, Crown, a soldier, fortress |
+|---|---|---|
+| Standard: in force, volley, press it | 57.1 ±1.6 | 43.9 ±1.6 |
+| By stealth | 56.5 (-0.6 ±0.4 `~`) | 43.9 (0.0) |
+| Close with steel | 57.5 (+0.4 ±1.3 `~`) | **2.5 (-41.4 ±1.6)** |
+| Offer terms | 56.2 (-0.9 ±1.3 `~`) | 23.7 (-20.2 ±1.4) |
+| Withdraw | 53.7 (-3.4 ±1.2) | 21.9 (-22.0 ±1.4) |
+| Fall back | 50.8 (-6.3 ±1.5) | 8.0 (-35.9 ±1.6) |
+
+**Fault F1: the standard march is never beaten.** Every other order is noise or
+worse. Why, as far as the numbers show:
+
+- **Steel** saves 3 kegs, but the bot marches only with 10 kegs or more, so the
+  saving never matters; on the palisade the Crown's soldiers, short-armed, are
+  routed (2.89 routs a life against 0.22). A policy that marches *because*
+  steel lets it march short of powder has not been measured.
+- **Stealth** changes nothing on the palisade because the fortress already
+  marches with a margin no roll can lose; found out 0.93 times in 3.72.
+- **Terms and withdraw** give up the corn, and the palisade colony lives on
+  plunder. Their gain (a shorter grudge) is long-term, and the win measures
+  survival. Offer terms does win the most bloodless victories: 1.6 a life.
+
+Not tuned. The choice is put to the author in `FRAME-look.md`.
+
 ## Round 4b (2026-11-28): the cargo floor; the current numbers
 
 The author, shown round 4: "Go ahead with your recommendations." The

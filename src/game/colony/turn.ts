@@ -14,7 +14,7 @@ import {
 } from './derive';
 import {
   KLASSES, type ColonyState, type Ended, type Governor, type Klass, type Load, type Nation, type NewColony,
-  type SummerPlan, type WinterPlan,
+  type SummerPlan, type WinterPlan, type Beats, STANDARD_BEATS,
 } from './types';
 
 // ---- a new colony ---------------------------------------------------------------------------
@@ -37,7 +37,8 @@ export function newColony(seed: number, opt: NewColony = {}): ColonyState {
     stats: { ships: 0, noShip: 0, lost: 0, starved: 0, killed: 0, feverDead: 0, nationFeverDead: 0, feverWaves: 0, nationWaves: 0, attacks: 0, breaches: 0, raids: 0, powderOut: 0,
       hungryWinters: 0, hungrySummers: 0, kegsHunted: 0, peak: 0, live: [], at20: null, minNationPop: Infinity, parleys: 0, truces: 0, incites: 0, incitesFound: 0, incitedFights: 0,
       mediations: 0, demands: 0, conceded: 0, mutinyBy: null, landTaken: 0, clientMarches: 0, standingAtDeath: null, firstAtDeath: false, standingEnd: null, griefPeak: 0,
-      namedDead: 0, namedSent: 0, calls: 0, callsRefused: 0, expeditions: 0, carried: 0, routs: 0, feudFights: 0, pactYears: 0, bloody: 0, sailedHome: false },
+      namedDead: 0, namedSent: 0, calls: 0, callsRefused: 0, expeditions: 0, carried: 0, routs: 0, feudFights: 0, pactYears: 0, bloody: 0, sailedHome: false,
+      beats: { stealth: 0, found: 0, bloodless: 0, steel: 0, fellBack: 0, terms: 0, withdrew: 0 } },
   };
   // the site has its own stream: the same seed has the same feuds on every site
   const rs = streamFor(seed, 0, 'site');
@@ -175,7 +176,7 @@ function summer(s: ColonyState, plan: SummerPlan) {
   else if (e?.kind === 'mediate') mediate(s, byId(s, e.a), byId(s, e.b));
   client(s);
   politics(s, plan, r);
-  if (plan.expedition) expedition(s, byId(s, plan.expedition), r);
+  if (plan.expedition) expedition(s, byId(s, plan.expedition), r, plan.beats);
   if (s.ended) return;
   // the ship sails: abandonment, then the cargo and the letter. After a starving year the next ship
   // may take them home (Jamestown, 1610); not once the place is home.
@@ -317,23 +318,46 @@ function client(s: ColonyState) {
 // ---- the one fight the governor starts ----------------------------------------------------------
 // Force against what the town can put up at home; the roll moves the ratio by a fifth, it does not
 // decide what beats what.
-function expedition(s: ColonyState, n: Nation | undefined, r: Rng) {
+function expedition(s: ColonyState, n: Nation | undefined, r: Rng, beats: Beats = STANDARD_BEATS) {
   if (!n || n.rel >= N.warBelow) return;
   s.stats.expeditions++;
-  const kegs = spend(s, 'powder', N.expeditionKegs), ratio = (forceOf(s, kegs / N.expeditionKegs) + allyMarchOf(s, n)) / Math.max(1, homeOf(n) * r.float(0.8, 1.2));
+  // the new orders draw from a stream of their own: the standard march takes exactly the draws it always took
+  const rb = streamFor(s.seed, s.t, 'beats');
+  const ally = allyMarchOf(s, n), b = s.stats.beats;
+  // the approach. In force, a town far outmatched may ask terms before a shot, if terms are what you came for
+  if (beats.approach === 'force' && beats.after === 'terms' && (forceOf(s) + ally) / Math.max(1, homeOf(n)) >= N.termsAbove && rb.chance(N.termsAsked)) {
+    b.bloodless++; s.stats.carried++; n.rel = Math.max(n.rel, N.warBelow + 15); n.beaten = N.beatenTurns; n.grudge += N.carriedGrudge * N.termsGrudge / 2;
+    s.goods += N.termsGoods; s.morale += N.m.repulse; s.favour += N.expeditionFavour[s.charter];
+    return;
+  }
+  // the meeting. Fall back: the object given up, the men kept
+  if (beats.meeting === 'fallBack') { b.fellBack++; n.rel += N.fallBackRel; s.morale += N.m.press; return; }
+  const stealthy = beats.approach === 'stealth' && (s.range >= N.stealthRange || ally > 0);
+  let edge = 1;
+  if (stealthy) { b.stealth++; if (rb.chance(N.stealthFound)) { b.found++; edge = N.stealthCaught; } else edge = N.stealthEdge; }
+  const steel = beats.meeting === 'steel'; if (steel) b.steel++;
+  const kegs = spend(s, 'powder', steel ? N.steelKegs : N.expeditionKegs);
+  const ratio = (forceOf(s, kegs / N.expeditionKegs) + ally) * edge / Math.max(1, homeOf(n) * r.float(0.8, 1.2));
+  const dead = (x: number) => (steel ? x * N.steelDead : x);
   if (ratio >= N.carried) {
-    s.stats.carried++; lose(s, r.range(0, 3), 'killed'); n.pop *= 1 - N.carriedPop;
-    if (s.pact && allyMarchOf(s, n) > 0) {
+    s.stats.carried++; lose(s, dead(r.range(0, 3)), 'killed');
+    if (s.pact && ally > 0) {
       const a = byId(s, s.pact)!;
-      if (s.pactKind === 'client') {   // he marched in front: his dead, the colony's land
+      if (s.pactKind === 'client') {   // they marched in front: their dead, the colony's land
         s.stats.clientMarches++; a.pop *= 1 - N.clientLoss; a.grudge += N.clientWarriorGrudge;
         if (n.near) { s.landFree += N.takeLand; s.stats.landTaken += N.takeLand; }
       } else if (s.owed >= 1) s.owed -= 1;
     }
-    const q = Math.min(n.corn, N.carriedCorn); n.corn -= q; s.food += q;
-    n.grudge += N.carriedGrudge; n.rel = Math.max(n.rel, N.warBelow + 15); n.beaten = N.beatenTurns; s.morale += N.m.repulse; s.favour += N.expeditionFavour[s.charter];
-  } else if (ratio >= N.standOff) { lose(s, r.range(1, 4), 'killed'); n.rel += 5; n.grudge += N.carriedGrudge / 2; }
-  else { s.stats.routs++; lose(s, forceOf(s) * N.routShare, 'killed'); n.rel -= 10; s.morale += N.m.breach; }
+    // the morning after
+    if (beats.after === 'press') {
+      n.pop *= 1 - N.carriedPop;
+      const q = Math.min(n.corn, N.carriedCorn); n.corn -= q; s.food += q;
+      n.grudge += N.carriedGrudge;
+    } else if (beats.after === 'terms') { b.terms++; n.pop *= 1 - N.carriedPop; s.goods += N.termsGoods; n.grudge += N.carriedGrudge * N.termsGrudge; }
+    else { b.withdrew++; n.pop *= 1 - N.carriedPop / 2; n.grudge += N.carriedGrudge * N.withdrawGrudge; }
+    n.rel = Math.max(n.rel, N.warBelow + 15); n.beaten = N.beatenTurns; s.morale += N.m.repulse; s.favour += N.expeditionFavour[s.charter];
+  } else if (ratio >= N.standOff) { lose(s, dead(r.range(1, 4)), 'killed'); n.rel += 5; n.grudge += N.carriedGrudge / 2; }
+  else { s.stats.routs++; lose(s, dead(forceOf(s) * N.routShare), 'killed'); n.rel -= 10; s.morale += N.m.breach; }
   if (popOf(s) < N.minPop) end(s, 'overrun');
 }
 

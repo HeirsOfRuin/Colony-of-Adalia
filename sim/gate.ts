@@ -140,6 +140,19 @@ for (const [k, o] of [['company', {}], ['Crown', { charter: 'crown' }], ['palisa
 }
 
 // ---------------------------------------------------------------------------------------------
+console.log('\nTHE MARCH IN THREE BEATS  (docs/FRAME-war.md section 5; the standard beats are rounds 2 to 4b exactly)');
+const BEATS: [string, Parameters<typeof policy>[0]][] = [
+  ['standard: in force, volley, press it', {}], ['by stealth', { approach: 'stealth' }], ['close with steel', { meeting: 'steel' }],
+  ['offer terms', { after: 'terms' }], ['withdraw', { after: 'withdraw' }], ['fall back', { meeting: 'fallBack' }],
+];
+for (const [ctx, base, x] of [['random landing, equal pact', { neighbours: 'partisan', pact: 'equal', expedition: true }, {}], ['palisade, Crown, a soldier, fortress', { fortress: true, expedition: true }, { charter: 'crown', background: 'soldier', site: 'palisade' }]] as [string, Parameters<typeof policy>[0], NewColony][]) {
+  console.log(`  ${ctx}`);
+  const rows = BEATS.map(([k, o]) => [k, arm(`beats ${ctx} ${k}`, { policy: C({ ...base, ...o }), ...x })] as [string, Rows]);
+  for (const [k, r] of rows) console.log(`${k.padEnd(38)} | win ${pct(r.filter(won).length, runs).padStart(9)} | marches ${f1(mean(r.map((s) => s.stats.expeditions)))} (carried ${f1(mean(r.map((s) => s.stats.carried)))}, routed ${mean(r.map((s) => s.stats.routs)).toFixed(2)}) | killed ${f1(mean(r.map((s) => s.stats.killed)))} | kegs left at year ten ${f1(mean(r.filter(ten).map((s) => s.stats.at20!.powder)))} | stealth found out ${mean(r.map((s) => s.stats.beats.found)).toFixed(2)} of ${mean(r.map((s) => s.stats.beats.stealth)).toFixed(2)} | terms before a shot ${mean(r.map((s) => s.stats.beats.bloodless)).toFixed(2)}`);
+  console.log(`  gaps over the standard march: ${rows.slice(1).map(([k, r]) => `${k} ${gap(rows[0]![1].map(won), r.map(won))}`).join('; ')}`);
+}
+
+// ---------------------------------------------------------------------------------------------
 console.log('\nCLAIM 5  The middle is not dead (proxy: turns with something pressing; see KILLGATE.md)');
 for (const [name, lo, hi] of [['years 0-10', 0, 20], ['years 10-20', 20, 40], ['years 20-30', 40, 60]] as [string, number, number][]) {
   const t = real.flatMap((s) => s.stats.live.slice(lo, Math.min(hi, s.govDiedAt ?? s.t)));

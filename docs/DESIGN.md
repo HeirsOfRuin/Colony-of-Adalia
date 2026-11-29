@@ -311,7 +311,7 @@ Open after round 4 (detail in `KILLGATE.md`):
 |---|---|---|
 | **1. The engine port** (done, section 16) | `src/game/colony/` in TypeScript from the gate model; numbers in YAML; the bot and `check` ported; saves | The port reproduces the gate's tables on the same seeds (round 4b, as it turned out: the gate had two more rounds before the port). The prototype is then retired |
 | **2. The desks** (done, section 17) | The screens of section 7 with placeholder words, no art | The bot and a person can each play a whole life on a phone; smoke clean |
-| **3. Calibration** | A style tile; three scenes at full polish (a ship, a fever, a parley); one fight in three beats; the letter screen | The author's verdict on voice, look, density, option count |
+| **3. Calibration** (part one done, section 18: the look, the fight in three beats; the scenes wait for the canon sheet) | A style tile; three scenes at full polish (a ship, a fever, a parley); one fight in three beats; the letter screen | The author's verdict on voice, look, density, option count |
 | **4. The slice** | Landing to the end of year three, written: two near nations, twelve named followers, the first ship that does not come | The author plays it and wants year four |
 | **5. The first playable** | The first ten years, four nations, the waves, `KOAD1.` read | The SPEC's first playable scope, as amended in section 10 |
 | **6. The life** | Years ten to thirty, the deputy, death, the ten years after | The win can be reached and is measured in the real game |
@@ -324,12 +324,10 @@ scene, and the canon sheet.
 
 ## 14. For the author
 
-1. **The canon sheet.** Four nations, six possible feuds, a coast. Nothing is
-   named until it exists; Phase 4 cannot start without it. Phase 3 can.
-2. **Phase 3 next**, calibration: a style tile, and three scenes at full
-   polish (a ship, a fever, a parley). The scenes need names; without the canon
-   sheet they are written against `n1`, `n2`, `f1`, `f2` and renamed later, or
-   Phase 3 does the look first.
+1. **The verdict on the look, the density and the beats** (`FRAME-look.md`,
+   four questions; screenshots sent).
+2. **The canon sheet.** Four nations, six possible feuds, a coast. The three
+   calibration scenes and everything after them wait for it.
 
 ## 15. Decisions log
 
@@ -338,6 +336,7 @@ decisions in full.
 
 | Date | Decision |
 |---|---|
+| 2026-11-29 | Phase 3 part one on "Go ahead" (the recommendation was the look first): the ship's log look, the fight in three beats (standard beats proved identical to the one-step march), the envoy in two steps. `FRAME-look.md`. The scenes wait for the canon sheet |
 | 2026-11-29 | Phase 2 built on "Go ahead": the desks (`FRAME-desks.md`). The steward's advice fills every desk; a session that takes it lives the careful life exactly (6 seeds); a whole life plays through the page at 390 px (61 clicks) |
 | 2026-11-28 | Approved; the title is *Colony of Adalia*. "Go ahead with your recommendations. Colony of Adalia keeps it tied to the trilogy". The recommendations: the cargo floor (round 4b), difficulty by site, `FRAME-start.md`'s answers, Phase 1. Phase 1 built: the port plays the same 5,000 of 5,000 runs as the prototype, and the gate's tables are identical at 67,000 runs |
 | 2026-11-24 | The author's answers to the five risks and on the start, quoted in the SPEC's table. Built into the gate as round 4 and into this document (sections 1, 9, 9a, 10, 11) and `FRAME-start.md`. Measured: 67,000 runs, careful 41.4 ±1.6%, careless 0.3 ±0.2% |
@@ -416,3 +415,28 @@ The browser no longer shows the kit's placeholder story; its content and its
 instruments (validate, style, continuity, render scan, the story bot) still run
 in `npm run check` on that content, as the working rules require, until the
 first real chapter replaces it.
+
+## 18. As built: Phase 3, part one (2026-11-29)
+
+The frame is `FRAME-look.md`. Where this section differs from the plan, it wins.
+
+- `src/ui/styles.css`: the ship's log look, night and day, every colour a token.
+- `src/ui/App.tsx`: tie and grievance meters, cards coloured by a nation's
+  state, the envoy in two steps with a reason on every greyed choice, the three
+  beats under a march, the end screen's verdict.
+- `src/game/colony/turn.ts` (`expedition`), `types.ts` (`Beats`,
+  `STANDARD_BEATS`), `numbers.yaml` (12 numbers): the march in three beats. The
+  standard beats are the old march exactly; the new orders draw from their own
+  stream. The bot learned the orders as options (`approach`, `meeting`,
+  `after`); its default is the standard march, so the careful life is unchanged.
+- `src/game/colony/save.ts`: a save from before the beats loads with zero counts
+  (none had shipped; the version stays 1).
+- `sim/gate.ts`: the beats table (12 arms). `sim/check.ts`: each beat against
+  the standard march, not against the careful governor (against the careful
+  governor every option passes trivially, because the pact alone changes the
+  life).
+
+Not done: the three scenes (the canon sheet), the captain's temper over the
+third beat (no named settler has a temper yet), a style tile as a separate page
+(the desks themselves are the tile: one look, applied, and looked at in both
+schemes at phone size).

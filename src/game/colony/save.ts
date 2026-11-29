@@ -25,5 +25,7 @@ export function fromSave(save: unknown): ColonyState {
   const s = state as unknown as ColonyState;
   // JSON has no Infinity: a save written before the first turn carries null here
   if (s.stats.minNationPop === null) s.stats.minNationPop = Infinity;
+  // added 2026-11-29 (the march in three beats) before any version shipped: a v1 save from before has none
+  s.stats.beats ??= { stealth: 0, found: 0, bloodless: 0, steel: 0, fellBack: 0, terms: 0, withdrew: 0 };
   return s;
 }
