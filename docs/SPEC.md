@@ -7,7 +7,8 @@ Decisions). The kill gate has had four rounds and a fix: `docs/KILLGATE.md`.
 into the game, is built. Where the Decisions table below differs from the text above it (four
 nations, not two or three), the table wins. Nothing below this line
 has been changed since the author approved it, except the note under
-"Assumptions and risks" on House of Adalia.
+"Assumptions and risks" on House of Adalia, and the Rejected table at the end
+(2026-12-01, drawn from the Decisions).
 
 ## Setting
 
@@ -202,7 +203,7 @@ If claim 1 fails, the game is House of Adalia with trees and should stop here.
   Made Post (a crew). The relief ship has to be the centre or this adds nothing.
 - **House of Adalia is not in this checkout.** Whether it exports a code of its
   own, and what its governorship looks like in code, is unread.
-  *Read 2026-11-22 (`docs/KILLGATE.md`, "What was read in House of Adalia"): it
+  *Read 2026-11-22 (`docs/archive/KILLGATE-rounds-1-3.md`, "What was read in House of Adalia"): it
   exports no dynasty code, only its whole save as `HOA1.`, and it has three
   household officers but no council and no petitions. The governorship in the
   table above is to be designed here, not carried over.*
@@ -255,3 +256,15 @@ This page is the whole brief; the chat it came from is gone. In order:
 | 2026-11-22 | **Sickness.** Asked whether the settlers bring disease that empties the native nations. The author: "They bring some, but not at the extent reality suggest it did. I'm thinking more both the natives and the colonists deal with recurring waves of new sicknesses from each other, but also have the potential for great benefits, tragedy, drama, and relationship building between multiple groups of them." |
 | 2026-11-22 | **Crown or company.** The author: "It is either one, it can be a choice that is determined on the background code or choice! Or overruled by the player choosing. Both should give benefits and cons". The table of what each sends and wants is a proposal. |
 | 2026-11-22 | **Built alongside the time traveller,** each in its own repo and session. The author: "I want to do both simultaneously, so set them both up and I'll export the spec sheets to different sessions with their own repos". |
+
+## Rejected (do not re-propose)
+
+Ideas the author turned down, newest first. Every session reads this before
+suggesting anything. Drawn on 2026-12-01 from the Decisions above; the words
+are quoted from those rows.
+
+| Date | Rejected | The author | Instead |
+|---|---|---|---|
+| 2026-11-24 | Tuning the win rate down with one global number (fault B, the win is easy) | "a visible choice, a good way to control difficulty" | Difficulty is the landing site, chosen openly: 55.6 / 43.8 / 23.8% sheltered / contested / palisade (`KILLGATE.md`, fault C) |
+| 2026-11-24 | Factions and morale that need handling every turn | "Morale and internal factions should be real threats, but not to the point of micromanagement" | Four factions with grievances, one lever a winter |
+| 2026-11-22 | Sickness that empties the native nations, as the real history did | "They bring some, but not at the extent reality suggest it did." | Waves both ways that make ties and grudges; the game says once, in its notes, that this is softer than history |

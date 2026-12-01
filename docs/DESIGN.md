@@ -264,7 +264,7 @@ a bar.
 |---|---|---|
 | "Two nations" in the first playable (now four, the author) | All four in the numbers from the start; the two near nations fully written first, the two far ones as trading and warring partners with fewer scenes | Six feuds and four peoples is the largest writing cost in the game |
 | "About forty named settlers over three waves" | Twelve named at landing, each wave adding named people to a cap of forty. The eight places first; the rest have temper and faction but no trade bonus | The gate measured eight and they carry 18.8 points of win rate. Forty at once on a phone is a list, not a cast |
-| "The governorship: offices, council, petitions" carried over from House of Adalia | Designed here, in the feature loop, after the slice | It does not exist in House of Adalia's code (`KILLGATE.md`). The gate has no council and passes without one |
+| "The governorship: offices, council, petitions" carried over from House of Adalia | Designed here, in the feature loop, after the slice | It does not exist in House of Adalia's code (`archive/KILLGATE-rounds-1-3.md`). The gate has no council and passes without one |
 | "No succession test yet" in the first playable | Kept out of the first playable, but the engine is built for the whole life | The win cannot be judged in ten years; the gate ran the whole life |
 | "The code read" in the first playable | `HOA1.`, `KOAD1.` with the forced choices, and the backgrounds: the author's preference (2026-11-24) | Section 9; `FRAME-start.md` |
 | "Two or three nations" with "their own leaders, rivalries" | Four, six feuds, and the envoy as a second summer order beside the military one | The author, 2026-11-23 and 2026-11-24 |

@@ -2,10 +2,17 @@
 
 The third of the Adalian games, after Knight of Adalia and House of Adalia.
 
-- Read `docs/SPEC.md` first in every new session (the design and every decision
-  in the author's words), then `docs/KILLGATE.md` (what the numbers showed, and
-  the faults still open), then `docs/DESIGN.md` (approved 2026-11-28; section 16
-  is what Phase 1 built). Do not re-derive any of it from chat.
+- Read first in every new session: `docs/STATUS.md` (where the build is, what
+  waits on the author), `docs/SPEC.md` (the design, every decision in the
+  author's words, and the Rejected table: do not re-propose anything on it),
+  then `docs/KILLGATE.md` (the current numbers and the faults still open).
+  Read `docs/DESIGN.md` (approved 2026-11-28; sections 16 to 18 are what each
+  phase built) before touching `src/` or a screen. Rounds 1 to 3 of the gate
+  are history in `docs/archive/`, read only when the work touches them. Do not
+  re-derive any of it from chat. (This was 102 KB read before any work; it is
+  now about 40 KB.)
+- Update `docs/STATUS.md` in every commit: add what was done, delete what is no
+  longer true, keep it under about 40 lines.
 - Built with the HeirsOfRuin game-building skills (`Game-Workshop/skills/`).
   Read `game-building/SKILL.md` before writing game logic. Follow its stages
   and gates; skipping a stage is allowed, skipping it silently is not.
